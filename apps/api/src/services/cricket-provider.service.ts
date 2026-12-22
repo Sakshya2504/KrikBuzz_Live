@@ -260,7 +260,9 @@ async function persistProviderMatches(matches: LiveCricketMatch[], fetchedAt: Da
             extras: existing?.hasBallByBall ? (existing.score.extras ?? 0) : 0,
             runRate: snapshot.runRate
           },
-          startedOverIndex: existing?.hasBallByBall ? (existing.startedOverIndex ?? snapshot.startedOverIndex) : snapshot.startedOverIndex,
+          startedOverIndex: existing?.hasBallByBall && existing.innings === snapshot.innings
+            ? (existing.startedOverIndex ?? snapshot.startedOverIndex)
+            : snapshot.startedOverIndex,
           latestSeq,
           nextBallSeq: existing?.hasBallByBall ? (existing.nextBallSeq ?? latestSeq + 1) : 1,
           cycle: existing?.cycle ?? 0,
@@ -497,6 +499,107 @@ export async function inspectFantasyScorecard(providerMatchId: string): Promise<
   return {
     providerMatchId,
     endpoint: "match_scorecard",
+    inspectedAt: new Date().toISOString(),
+    quota: {
+      hitsToday: typeof payload.info?.hitsToday === "number" ? payload.info.hitsToday : null,
+      hitsLimit: typeof payload.info?.hitsLimit === "number" ? payload.info.hitsLimit : null,
+      credits: typeof payload.info?.credits === "number" ? payload.info.credits : null
+    },
+    responseShape: summarizeProviderShape(payload.data, "data", 0, budget)
+  };
+}
+
+
+/**
+ * Manually inspects the configured Fantasy Ball-by-Ball endpoint one time.
+ * The endpoint slug is read from server configuration, never supplied by a
+ * browser request, so the API key cannot be redirected to another host.
+ */
+export async function inspectFantasyBallByBall(providerMatchId: string): Promise<{
+  providerMatchId: string;
+  endpoint: string;
+  inspectedAt: string;
+  quota: { hitsToday: number | null; hitsLimit: number | null; credits: number | null };
+  responseShape: unknown;
+}> {
+  if (!env.CRICKET_FANTASY_API_ENABLED || !env.CRICKET_FANTASY_API_ACKNOWLEDGED) {
+    throw new AppError(
+      503,
+      "FANTASY_API_DISABLED",
+      "Fantasy API access is disabled. Enable it only after reviewing the provider's paid-plan and credit rules."
+    );
+  }
+  if (!env.CRICKET_FANTASY_BALLS_ENDPOINT) {
+    throw new AppError(
+      503,
+      "FANTASY_BALLS_ENDPOINT_NOT_CONFIGURED",
+      "Set CRICKET_FANTASY_BALLS_ENDPOINT to the exact endpoint slug from your authenticated CricketData documentation."
+    );
+  }
+
+  const match = await MatchModel.findOne({ providerMatchId })
+    .select("providerFantasyEnabled")
+    .lean();
+  if (!match) {
+    throw new AppError(404, "EXTERNAL_MATCH_NOT_FOUND", "The external match was not found in the current provider feed.");
+  }
+  if (!match.providerFantasyEnabled) {
+    throw new AppError(409, "FANTASY_DATA_UNAVAILABLE", "The provider does not mark Fantasy data as available for this match.");
+  }
+
+  const baseUrl = env.CRICKET_API_BASE_URL.endsWith("/")
+    ? env.CRICKET_API_BASE_URL
+    : env.CRICKET_API_BASE_URL + "/";
+  const url = new URL(env.CRICKET_FANTASY_BALLS_ENDPOINT, baseUrl);
+  url.searchParams.set("apikey", env.CRICKET_API_KEY);
+  url.searchParams.set("offset", "0");
+  url.searchParams.set("id", providerMatchId);
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(15_000)
+    });
+  } catch {
+    logger.warn({ providerMatchId, endpoint: env.CRICKET_FANTASY_BALLS_ENDPOINT }, "CricketData Fantasy ball-by-ball request failed before a response");
+    throw new AppError(502, "FANTASY_PROVIDER_UNAVAILABLE", "The Fantasy ball-by-ball provider could not be reached.");
+  }
+
+  if (!response.ok) {
+    logger.warn(
+      { providerMatchId, endpoint: env.CRICKET_FANTASY_BALLS_ENDPOINT, statusCode: response.status },
+      "CricketData Fantasy ball-by-ball returned an HTTP error"
+    );
+    throw new AppError(502, "FANTASY_PROVIDER_UNAVAILABLE", "The Fantasy ball-by-ball provider returned an unsuccessful response.");
+  }
+
+  let raw: unknown;
+  try {
+    raw = await response.json();
+  } catch {
+    throw new AppError(502, "FANTASY_PROVIDER_INVALID_RESPONSE", "The Fantasy ball-by-ball provider returned invalid JSON.");
+  }
+
+  if (typeof raw !== "object" || raw === null || !("status" in raw)) {
+    throw new AppError(502, "FANTASY_PROVIDER_INVALID_RESPONSE", "The Fantasy ball-by-ball response is missing its status.");
+  }
+
+  const payload = raw as {
+    status?: unknown;
+    data?: unknown;
+    info?: { hitsToday?: unknown; hitsLimit?: unknown; credits?: unknown };
+  };
+  if (typeof payload.status !== "string" || payload.status.toLowerCase() !== "success" || payload.data === undefined) {
+    logger.warn({ providerMatchId, endpoint: env.CRICKET_FANTASY_BALLS_ENDPOINT }, "CricketData Fantasy ball-by-ball did not return a successful data payload");
+    throw new AppError(502, "FANTASY_PROVIDER_INVALID_RESPONSE", "The provider did not return a usable ball-by-ball response.");
+  }
+
+  const budget = { remaining: 320 };
+  return {
+    providerMatchId,
+    endpoint: env.CRICKET_FANTASY_BALLS_ENDPOINT,
     inspectedAt: new Date().toISOString(),
     quota: {
       hitsToday: typeof payload.info?.hitsToday === "number" ? payload.info.hitsToday : null,
