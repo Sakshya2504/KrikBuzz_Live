@@ -1036,7 +1036,7 @@ export default function App() {
               <span>{selectedExternalMatch.matchType?.toUpperCase() ?? "CRICKET"} · {selectedExternalMatch.status ?? "Status unavailable"}</span>
               <span>{externalFeedStale ? "SHOWING LAST CACHED DATA" : "PROVIDER DATA SNAPSHOT"}</span>
             </div>
-            <p className="external-live-disclaimer">This provider feed supplies score snapshots. Match chat, Ask the Match, leaderboard and AI match-state notes are linked to this real match; delivery tracking and over predictions remain in the demo arena until verified ball-by-ball data is licensed and integrated.</p>
+            <p className="external-live-disclaimer">This provider feed supplies score snapshots. Match chat, Ask the Match, leaderboard and AI match-state notes are linked to this real match. The real-match ball tracker and over predictions activate once verified provider deliveries are connected.</p>
           </section>
         )}
 
