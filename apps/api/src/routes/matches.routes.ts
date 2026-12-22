@@ -20,8 +20,8 @@ export const matchesRouter = Router();
 
 const sinceSchema = z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const predictionBodySchema = z.object({
-  innings: z.number().int().min(1).max(2),
-  over: z.number().int().min(1).max(20),
+  innings: z.number().int().min(1).max(4),
+  over: z.number().int().min(1).max(450),
   bucket: runsBucketSchema
 }).strict();
 const chatBodySchema = z.object({
