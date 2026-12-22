@@ -938,3 +938,46 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 @media (max-width: 760px) {
   .external-live-features { grid-template-columns: 1fr; }
 }
+
+
+/* Automatic live-first experience selector */
+.welcome-meta {
+  min-width: 166px;
+}
+.experience-mode-button {
+  display: inline-flex;
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 30px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 9px;
+  padding: 0 10px;
+  border: 1px solid rgba(201,244,124,.25);
+  border-radius: 7px;
+  background: rgba(201,244,124,.07);
+  color: #dff0c1;
+  font-size: 7px;
+  font-weight: 850;
+  letter-spacing: .1em;
+  transition: border-color .2s ease, background .2s ease, transform .2s ease;
+}
+.experience-mode-button:hover {
+  border-color: rgba(201,244,124,.55);
+  background: rgba(201,244,124,.12);
+  transform: translateY(-1px);
+}
+.experience-mode-button span {
+  color: var(--lime);
+  font-size: 12px;
+}
+@media (max-width: 560px) {
+  .welcome-meta {
+    min-width: 124px;
+  }
+  .experience-mode-button {
+    font-size: 6px;
+    padding: 0 7px;
+  }
+}
