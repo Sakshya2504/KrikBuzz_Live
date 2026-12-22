@@ -112,6 +112,27 @@ Returns:
 
 The \`since\` cursor is exclusive: \`since=12\` returns records with \`seq > 12\`, in ascending sequence order. Stored ball \`overIndex\` is zero-based. \`legalBallNumber\` is the displayed legal ball position within that over. Wides and no-balls can produce delivery events without advancing the legal-ball count.
 
+## External CricketData feed
+
+### `GET /api/cricket/live`
+
+Returns the server-cached CricketData `currentMatches` snapshot. The API key is read only by the backend and is never sent to the browser. The response includes the provider update time, cache TTL, stale-cache flag, quota metadata and normalized current fixtures.
+
+The response's `matches` array includes provider match identifiers, teams, status, score snapshots, `fantasyEnabled` metadata and feature capability flags. Matches with two teams are persisted with an internal id prefixed by `cd_`; the corresponding records appear in `GET /api/matches` with `source: "cricketdata"`. The endpoint is unavailable when `CRICKET_API_ENABLED=false`.
+
+Provider score snapshots are not delivery events. A `fantasyEnabled` flag does not mean that the application has verified ball-by-ball access. Real-match ball tracking and over predictions stay disabled until actual provider deliveries have been mapped, validated and imported.
+
+The provider's current-match feed is not a complete historical match archive. The dashboard's Recent completed real matches section shows completed fixtures only when the provider includes them in this feed; it remains visible in both Live and Demo experience modes.
+
+### Admin-only Fantasy schema inspection
+
+The following manual endpoints require a valid admin Bearer token, `CRICKET_FANTASY_API_ENABLED=true`, `CRICKET_FANTASY_API_ACKNOWLEDGED=true`, an eligible provider match and valid server-side configuration:
+
+- `POST /api/cricket/:providerMatchId/fantasy-scorecard/inspect`
+- `POST /api/cricket/:providerMatchId/fantasy-balls/inspect`
+
+These endpoints can consume paid provider credits. They are not polled automatically and should only be used after reviewing the provider account's plan and endpoint documentation. The ball-by-ball inspector also requires `CRICKET_FANTASY_BALLS_ENDPOINT` to be set to the exact documented endpoint slug. The endpoints return bounded response-shape summaries, not raw provider payloads or API credentials.
+
 ## Predictions and leaderboard
 
 ### \`POST /api/matches/:id/predictions\`
