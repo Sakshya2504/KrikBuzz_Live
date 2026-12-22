@@ -42,7 +42,7 @@ const askRateLimiter = createDistributedRateLimit({
 
 matchesRouter.get("/", async (_request, response) => {
   const matches = await MatchModel.find()
-    .select("_id title format status source providerMatchId providerUpdatedAt hasBallByBall teams innings battingTeamIndex cycle score latestSeq startedOverIndex startedAt updatedAt")
+    .select("_id title format status source providerMatchId providerUpdatedAt providerFantasyEnabled providerSnapshotSeq hasBallByBall teams innings battingTeamIndex cycle score latestSeq startedOverIndex startedAt updatedAt")
     .sort({ updatedAt: -1 })
     .lean();
 
@@ -55,6 +55,8 @@ matchesRouter.get("/", async (_request, response) => {
       source: match.source ?? "demo",
       providerMatchId: match.providerMatchId ?? null,
       providerUpdatedAt: match.providerUpdatedAt?.toISOString() ?? null,
+      providerFantasyEnabled: match.providerFantasyEnabled ?? false,
+      providerSnapshotSeq: match.source === "cricketdata" ? (match.providerSnapshotSeq ?? 0) : null,
       hasBallByBall: match.source === "cricketdata" ? match.hasBallByBall : true,
       predictionsEnabled: match.source !== "cricketdata" || match.hasBallByBall,
       teams: match.teams,
@@ -217,7 +219,8 @@ matchesRouter.get("/:id/commentary", async (request, response, next) => {
       id: String(entry._id),
       matchId: entry.matchId,
       text: entry.content,
-      sourceSeq: entry.sourceSeq,
+      sourceKind: entry.sourceKind ?? "delivery",
+      sourceSeq: entry.sourceKind === "snapshot" ? entry.sourceSeq - 1_000_000_000 : entry.sourceSeq,
       innings: entry.innings,
       createdAt: entry.generatedAt.toISOString()
     }))
