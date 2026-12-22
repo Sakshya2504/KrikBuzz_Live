@@ -1,5 +1,12 @@
-import "dotenv/config";
+import { config as loadEnv } from "dotenv";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { z } from "zod";
+
+// Resolve the monorepo root from this module so local .env loading does not
+// depend on whether the API is started from the repository root or apps/api.
+const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
+loadEnv({ path: resolve(projectRoot, ".env") });
 
 const environmentSchema = z
   .object({
