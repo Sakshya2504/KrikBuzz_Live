@@ -4,7 +4,7 @@ KrikBuzz Live is a mobile-first cricket match centre built with React, TypeScrip
 
 ## Project status
 
-All five implementation segments are committed to the \`main\` branch. This is a source-completion status, not a claim that the project has passed runtime or production validation.
+All five implementation segments are committed to the \`main\` branch. This separates implementation completion from the local runtime checks recorded in [Local Validation](docs/LOCAL_VALIDATION.md); it is not a production certification.
 
 | Segment | Scope | Status |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ All five implementation segments are committed to the \`main\` branch. This is a
 | 3 | Demo simulator, WebSocket replay, predictions, leaderboard and moderated chat | Implemented |
 | 4 | Responsive match centre, fan interactions and Gemini match intelligence | Implemented |
 | 5 | Redis pub/sub, shared rate limits, load-test tooling and operational documentation | Implemented |
-| Validation | Install, build, type-check, tests, Docker services, Gemini integration and load test | Pending execution |
+| Validation | Local install, type-check, tests, Docker services, API, auth, prediction, Gemini moderation, persistence and WebSocket recovery | Passed locally on 2026-12-22; see report |
 
 ## Technology
 
@@ -43,7 +43,7 @@ The root package manifest pins Yarn through the \`packageManager\` field. Use Co
 5. Start MongoDB and Redis with \`docker compose up -d --wait\`.
 6. Start both applications with \`yarn dev\`.
 
-The local web app is served at \`http://localhost:5173\`. The API is served at \`http://localhost:4000\`. The default WebSocket URL is \`ws://localhost:4000/ws?matchId=demo&since=0\`.
+The local web app is served at \`http://localhost:5173\`. The API is served at \`http://localhost:4000\`. The default WebSocket URL is \`ws://localhost:4000/ws?matchId=demo&since=0\`. Compose publishes MongoDB on host port \`27018\` and Redis on host port \`6380\`; the matching local URIs are shown in \`.env.example\`. See [Operations](docs/OPERATIONS.md) for the verified Windows PowerShell startup commands.
 
 The Compose MongoDB and Redis ports are bound to loopback. The local services are for development and are not configured with production authentication or TLS. Do not expose them to a network.
 
@@ -71,8 +71,8 @@ The root \`.env.example\` documents the supported variables:
 | \`API_PORT\` | Express API port; defaults to 4000 |
 | \`CORS_ORIGINS\` | Comma-separated allowed browser origins |
 | \`TRUST_PROXY_HOPS\` | Number of trusted reverse-proxy hops |
-| \`MONGO_URI\` | MongoDB connection string; local default uses replica set \`rs0\` |
-| \`REDIS_URL\` | Redis URL; local Compose default is \`redis://127.0.0.1:6379\` |
+| \`MONGO_URI\` | MongoDB connection string; local default uses replica set \`rs0\` on host port \`27018\` |
+| \`REDIS_URL\` | Redis URL; local Compose default is \`redis://127.0.0.1:6380\` (container port \`6379\`) |
 | \`JWT_SECRET\` | Signing secret for short-lived access tokens |
 | \`ADMIN_EMAIL\`, \`ADMIN_PASSWORD\` | Optional paired credentials for server-provisioned admin |
 | \`GEMINI_API_KEY\`, \`GEMINI_MODEL\` | Server-side Gemini credentials and model name |
@@ -143,7 +143,7 @@ Ask the Match receives a server-retrieved match snapshot and recent stored deliv
 
 ## Validation and production readiness
 
-Source changes for all five segments are committed. Runtime checks have not been run through the GitHub editing connection. Before submission or deployment, run dependency installation, build, type-check, tests, local Docker startup, API smoke tests, Gemini integration checks and the operator WebSocket load test.
+Local validation was completed on 2026-12-22. Dependency installation, workspace type-check, the API test suite, cricket scoring, authentication and role checks, a fan prediction, leaderboard reads, Gemini chat moderation, persistence across an API restart, a five-client WebSocket recovery check and API health/readiness checks passed. See [Local Validation](docs/LOCAL_VALIDATION.md) for the recorded environment, metrics and limitations. A production build and release validation still need to be run before deployment.
 
 No production cloud environment, application container image, CI/CD workflow, managed database, backup plan, monitoring dashboard or disaster-recovery exercise is included. Redis fan-out and the load-test harness are implemented in source, but multi-instance behavior and latency targets remain to be measured.
 
@@ -154,5 +154,6 @@ No production cloud environment, application container image, CI/CD workflow, ma
 - [Data Model and Scoring](docs/DATA_MODEL_AND_SCORING.md)
 - [Operations and Deployment](docs/OPERATIONS.md)
 - [Security Baseline](docs/SECURITY_BASELINE.md)
+- [Local Validation Report](docs/LOCAL_VALIDATION.md)
 - [Contributing](CONTRIBUTING.md)
 - [Segment Review Records](docs/)
