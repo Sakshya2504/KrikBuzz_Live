@@ -618,6 +618,22 @@ export default function App() {
 
   const selectedExternalMatch =
     externalMatches.find((item) => item.id === selectedExternalMatchId) ?? externalMatches[0] ?? null;
+  const currentExternalScore = selectedExternalMatch?.score.at(-1) ?? null;
+  const externalTeamNames = selectedExternalMatch
+    ? (selectedExternalMatch.teams.length >= 2
+      ? selectedExternalMatch.teams.slice(0, 2)
+      : selectedExternalMatch.teamInfo.map((team) => team.name).filter((name): name is string => Boolean(name)).slice(0, 2))
+    : [];
+  const externalTeamScore = (teamIndex: number): ExternalScore | null => {
+    if (!selectedExternalMatch || !externalTeamNames[teamIndex]) return null;
+    const teamName = externalTeamNames[teamIndex].toLowerCase();
+    return selectedExternalMatch.score.find((score) => (score.inning ?? "").toLowerCase().includes(teamName))
+      ?? selectedExternalMatch.score[teamIndex]
+      ?? null;
+  };
+  const externalBattingTeamIndex = currentExternalScore?.inning
+    ? externalTeamNames.findIndex((team) => currentExternalScore.inning!.toLowerCase().includes(team.toLowerCase()))
+    : -1;
   const battingTeam = match?.teams[match.battingTeamIndex];
   const bowlingTeam = match?.teams[1 - match.battingTeamIndex];
   const latestBall = match
@@ -789,6 +805,52 @@ export default function App() {
           )}
         </section>
 
+        {selectedExternalMatch && (
+          <section className="external-live-score-card" aria-labelledby="external-live-score-title">
+            <div className="external-live-score-top">
+              <div>
+                <span className={"external-state-tag state-" + externalMatchState(selectedExternalMatch).toLowerCase()}>
+                  {externalMatchState(selectedExternalMatch)}
+                </span>
+                <span className="external-score-source">CRICKETDATA.ORG · EXTERNAL LIVE SCORE</span>
+              </div>
+              <span className="external-live-updated">{providerUpdatedLabel(externalLastUpdatedAt)}</span>
+            </div>
+
+            <div className="external-live-score-body">
+              <div className="external-live-team">
+                <span className="external-live-kicker">{externalBattingTeamIndex === 0 ? "BATTING" : "TEAM 1"}</span>
+                <span className="external-live-crest">{initials(externalTeamNames[0] ?? "Team 1")}</span>
+                <strong>{externalTeamNames[0] ?? "Team 1"}</strong>
+                <b>{externalScoreLabel(externalTeamScore(0) ?? { runs: null, wickets: null, overs: null, inning: null })}</b>
+                <small>{externalTeamScore(0)?.overs ? externalTeamScore(0)!.overs + " OVERS" : "OVERS N/A"}</small>
+              </div>
+
+              <div className="external-live-score-centre">
+                <p id="external-live-score-title">{selectedExternalMatch.name}</p>
+                <strong>{currentExternalScore ? externalScoreLabel(currentExternalScore) : "—"}</strong>
+                <span>{currentExternalScore?.overs ? currentExternalScore.overs + " OVERS" : "SCORE NOT AVAILABLE"}</span>
+                <small>{currentExternalScore?.inning ?? selectedExternalMatch.status ?? "Match score"}</small>
+              </div>
+
+              <div className="external-live-team external-live-team-right">
+                <span className="external-live-kicker">{externalBattingTeamIndex === 1 ? "BATTING" : "TEAM 2"}</span>
+                <span className="external-live-crest">{initials(externalTeamNames[1] ?? "Team 2")}</span>
+                <strong>{externalTeamNames[1] ?? "Team 2"}</strong>
+                <b>{externalScoreLabel(externalTeamScore(1) ?? { runs: null, wickets: null, overs: null, inning: null })}</b>
+                <small>{externalTeamScore(1)?.overs ? externalTeamScore(1)!.overs + " OVERS" : "OVERS N/A"}</small>
+              </div>
+            </div>
+
+            <div className="external-live-score-footer">
+              <span>{selectedExternalMatch.venue ?? "Venue not supplied"}</span>
+              <span>{selectedExternalMatch.matchType?.toUpperCase() ?? "CRICKET"} · {selectedExternalMatch.status ?? "Status unavailable"}</span>
+              <span>{externalFeedStale ? "SHOWING LAST CACHED DATA" : "PROVIDER DATA SNAPSHOT"}</span>
+            </div>
+            <p className="external-live-disclaimer">This external feed provides score snapshots, not verified delivery-by-delivery events. Fan predictions and ball tracker below belong to the demo arena.</p>
+          </section>
+        )}
+
         {notice && (
           <div className="notice-banner" role="status">
             <span>{notice}</span>
@@ -810,10 +872,15 @@ export default function App() {
           </section>
         ) : (
           <>
-            <section className="match-card" aria-labelledby="match-title">
+            <div className="demo-mode-banner">
+              <span>DEMO ARENA</span>
+              <strong>Simulator-powered practice match</strong>
+              <small>This separate match powers the ball tracker, predictions, leaderboard and AI demo features.</small>
+            </div>
+            <section className="match-card demo-match-card" aria-labelledby="match-title">
               <div className="match-card-top">
-                <div className="match-badge"><span className="live-dot" /> LIVE MATCH</div>
-                <div className="match-meta">{match.format} <span>•</span> INNINGS {match.innings} <span>•</span> CYCLE {match.cycle + 1}</div>
+                <div className="match-badge"><span className="live-dot" /> DEMO SIMULATOR</div>
+                <div className="match-meta">{match.format} <span>•</span> DEMO INNINGS {match.innings} <span>•</span> CYCLE {match.cycle + 1}</div>
                 <div className="match-seq">FEED #{String(match.latestSeq).padStart(4, "0")}</div>
               </div>
 
