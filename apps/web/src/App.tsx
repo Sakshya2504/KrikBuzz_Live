@@ -1148,7 +1148,11 @@ export default function App() {
               <span>{selectedExternalMatch.matchType?.toUpperCase() ?? "CRICKET"} · {selectedExternalMatch.status ?? "Status unavailable"}</span>
               <span>{externalFeedStale ? "SHOWING LAST CACHED DATA" : "PROVIDER DATA SNAPSHOT"}</span>
             </div>
-            <p className="external-live-disclaimer">This provider feed supplies score snapshots. Match chat, Ask the Match, leaderboard and AI match-state notes are linked to this real match. The real-match ball tracker and over predictions activate once verified provider deliveries are connected.</p>
+            <p className="external-live-disclaimer">
+              {externalMatchSummary?.hasBallByBall
+                ? "Verified provider deliveries are connected for this match. The ball tracker and over predictions use the imported delivery feed."
+                : "This provider feed currently supplies score snapshots. Match chat, Ask the Match, leaderboard and AI match-state notes are linked to this real match; ball tracking and over predictions need verified provider deliveries."}
+            </p>
           </section>
         )}
 
@@ -1391,10 +1395,20 @@ export default function App() {
 
             <div className="external-feature-limit">
               <div>
-                <strong>Ball tracker and over predictions are safely locked for this match.</strong>
-                <span>The currentMatches API supplies score snapshots, not verified deliveries. We will enable these features only after the provider's Fantasy Ball-by-Ball feed is configured and validated.</span>
+                <strong>
+                  {externalMatchSummary?.hasBallByBall
+                    ? "Verified delivery tracking is active for this match."
+                    : "Ball tracker and over predictions are safely locked for this match."}
+                </strong>
+                <span>
+                  {externalMatchSummary?.hasBallByBall
+                    ? "Genuine provider deliveries are persisted and streamed. Prediction points are scored from the completed delivery record for each over."
+                    : "The currentMatches API supplies score snapshots, not verified deliveries. These features activate only after the provider's Fantasy Ball-by-Ball feed is configured and validated."}
+                </span>
               </div>
-              <span className="external-feature-lock">VERIFIED BALL FEED REQUIRED</span>
+              <span className="external-feature-lock">
+                {externalMatchSummary?.hasBallByBall ? "DELIVERY FEED ACTIVE" : "VERIFIED BALL FEED REQUIRED"}
+              </span>
             </div>
           </section>
         )}
