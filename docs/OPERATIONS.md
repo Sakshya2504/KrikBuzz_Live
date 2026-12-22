@@ -28,11 +28,15 @@ The API listens on port 4000 and Vite serves the client on port 5173 by default.
 
 ## Windows PowerShell startup
 
-From the repository root, create the local environment file once and fill in the credentials you intend to use:
+From the repository root, create the local environment file only when it does not already exist, then fill in the credentials you intend to use:
 
 ```powershell
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) {
+    Copy-Item .env.example .env
+}
 ```
+
+This guard prevents a later setup run from overwriting an existing local `.env` file and its credentials.
 
 Start the local infrastructure and both applications:
 
