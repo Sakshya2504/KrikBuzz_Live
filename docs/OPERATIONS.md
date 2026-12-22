@@ -28,27 +28,36 @@ The API listens on port 4000 and Vite serves the client on port 5173 by default.
 
 ## Windows PowerShell startup
 
-Run these commands from the repository root. Copy the template first with `Copy-Item .env.example .env`, then add your local values. Do not commit `.env`.
-
-On the verified Windows workstation, the API workspace needed an explicit path to the root env file because the workspace command runs with its own working directory. Start the API in its own terminal:
+From the repository root, create the local environment file only when it does not already exist, then fill in the credentials you intend to use:
 
 ```powershell
-$env:Path = "$env:APPDATA\npm;$env:Path"
-$env:DOTENV_CONFIG_PATH = (Resolve-Path ".env").Path
+if (-not (Test-Path .env)) {
+    Copy-Item .env.example .env
+}
+```
+
+This guard prevents a later setup run from overwriting an existing local `.env` file and its credentials.
+
+Start the local infrastructure and both applications:
+
+```powershell
+docker compose up -d --wait
+yarn dev
+```
+
+The API resolves the repository-root `.env` relative to its own module location, so startup does not depend on the shell's current working directory and does not require a manually set `DOTENV_CONFIG_PATH`. The root manifest pins Yarn through `packageManager` at 4.6.0.
+
+For separate terminals, start the API and web app from the repository root:
+
+```powershell
 yarn workspace @krikbuzz/api dev
 ```
 
-Start the web app in a second terminal:
-
 ```powershell
-$env:Path = "$env:APPDATA\npm;$env:Path"
 yarn workspace @krikbuzz/web dev
 ```
 
-The PATH prepend is a workstation-specific workaround when the system Yarn PowerShell shim is broken and the Yarn 4.6.0 shim is installed under `%APPDATA%\npm`. If Yarn already resolves correctly, use the normal Yarn/Corepack setup. Keep both terminals open while testing.
-
-The verified local environment used Node.js 26.15.1 and Yarn 4.6.0. The repository engine requirement remains Node.js 22 or newer.
-
+Keep both terminals open while testing. Never commit the root `.env` file or paste its secrets into logs, issues or source control.
 
 ## Smoke checks
 

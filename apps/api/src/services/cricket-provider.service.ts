@@ -106,7 +106,7 @@ function statusFromProvider(match: LiveCricketMatch): "scheduled" | "live" | "co
   if (match.matchEnded === true) return "completed";
 
   const status = (match.status ?? "").toLowerCase();
-  if (/won|draw|tie|no result|abandoned|cancelled|complete/.test(status)) {
+  if (/won|draw|tie|no result|match ended|match finished|abandoned|cancelled|complete/.test(status)) {
     return "completed";
   }
   if (match.matchStarted === true || /live|in progress|innings|day \d/.test(status)) {

@@ -11,11 +11,11 @@ Matches with exactly two teams are upserted into MongoDB as match records with I
 - Match-specific leaderboard reads
 - AI match-state notes after meaningful provider score changes
 
-The existing `demo` record and simulator remain separate and unchanged.
+The existing `demo` record and simulator remain separate. Provider results are shown as real-match data; simulator-generated scores are never mixed into those records. The provider's current-match feed is not a complete historical results archive.
 
 ## Ball-by-ball and prediction groundwork
 
-The feature branch now includes:
+The merged `main` branch includes:
 
 - Provider event-key storage and a unique index for idempotent delivery ingestion.
 - A canonical provider-delivery ingestion service that validates each event against the shared cricket scoring contract, writes genuine deliveries, publishes the existing WebSocket ball event, and scores a prediction only when the adapter marks an over complete.
@@ -79,3 +79,5 @@ The web client defaults to the real-match experience when the provider returns a
 A visible `TRY DEMO MODE` control lets a presenter open the simulator without mixing its data into the real match. `BACK TO LIVE MODE` returns to the first available active live fixture.
 
 When there is no active provider live match, or the provider request fails without a usable cached response, the application automatically shows the simulator as a clearly labelled fallback. The provider is checked again on its normal polling cycle; when a live match becomes available, automatic mode switches back to the real-match experience. The simulator and its data remain intact in the background.
+
+The **Recent completed real matches** section is rendered outside the Live/Demo mode conditional, so provider-reported completed results remain visible in either experience. It shows only completed fixtures returned by the current provider feed, with score, teams, status, venue and date when supplied. Provider status text indicating a completed result takes precedence over the `matchStarted` flag when the client classifies fixtures.
