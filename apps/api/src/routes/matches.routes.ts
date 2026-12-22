@@ -68,7 +68,16 @@ matchesRouter.get("/", async (_request, response) => {
         overs: formatOvers(match.score.legalBalls)
       },
       predictionOver: Math.floor(match.score.legalBalls / 6) + 1,
-      predictionOpen: (match.source !== "cricketdata" || match.hasBallByBall) && match.score.wickets < 10 && match.score.legalBalls < 120 && match.startedOverIndex < Math.floor(match.score.legalBalls / 6) && Math.floor(match.score.legalBalls / 6) + 1 <= 20,
+      predictionOpen: (() => {
+        const maximumOvers = match.format === "T20" ? 20 : match.format === "ODI" ? 50 : 450;
+        const nextOver = Math.floor(match.score.legalBalls / 6) + 1;
+        return (match.source !== "cricketdata" || match.hasBallByBall) &&
+          match.status === "live" &&
+          match.score.wickets < 10 &&
+          match.score.legalBalls < maximumOvers * 6 &&
+          match.startedOverIndex < nextOver - 1 &&
+          nextOver <= maximumOvers;
+      })(),
       latestSeq: match.latestSeq,
       startedAt: match.startedAt
     }))
