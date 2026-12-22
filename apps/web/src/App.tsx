@@ -286,30 +286,36 @@ export default function App() {
     let timer: number | undefined;
 
     async function loadExternalMatches() {
+      let nextPollMs = 180_000;
       try {
         const result = await apiRequest<ExternalFeedResponse>("/api/cricket/live");
         if (!active) return;
+        nextPollMs = Math.max(60_000, result.cacheTtlMs + 1_000);
         setExternalMatches(result.matches);
         setExternalLastUpdatedAt(result.lastUpdatedAt);
         setExternalFeedStale(result.stale);
         setExternalFeedError("");
-        setSelectedExternalMatchId((current) =>
-          result.matches.some((item) => item.id === current) ? current : result.matches[0]?.id ?? ""
-        );
+        setSelectedExternalMatchId((current) => {
+          if (result.matches.some((item) => item.id === current)) return current;
+          return result.matches.find((item) => externalMatchState(item) === "LIVE")?.id
+            ?? result.matches[0]?.id
+            ?? "";
+        });
       } catch (error) {
         if (!active) return;
         setExternalFeedError(error instanceof Error ? error.message : "The external cricket feed is unavailable.");
       } finally {
-        if (active) setExternalFeedLoading(false);
+        if (active) {
+          setExternalFeedLoading(false);
+          timer = window.setTimeout(() => void loadExternalMatches(), nextPollMs);
+        }
       }
     }
 
     void loadExternalMatches();
-    timer = window.setInterval(() => void loadExternalMatches(), 90_000);
-
     return () => {
       active = false;
-      if (timer !== undefined) window.clearInterval(timer);
+      if (timer !== undefined) window.clearTimeout(timer);
     };
   }, [providerRefreshNonce]);
 
