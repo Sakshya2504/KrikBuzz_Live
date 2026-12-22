@@ -19,12 +19,36 @@ yarn dev
 \`\`\`
 
 The Compose stack starts:
-- MongoDB 8 as a single-node replica set, published only to \`127.0.0.1:27017\`.
-- Redis, published only to \`127.0.0.1:6379\`, with a 128 MB memory cap and \`noeviction\` policy.
+- MongoDB 8 as a single-node replica set, published only to \`127.0.0.1:27018\` (container port \`27018\`).
+- Redis, published only to \`127.0.0.1:6380\` (container port \`6379\`), with a 128 MB memory cap and \`noeviction\` policy.
 
 The local Redis instance has no authentication or TLS and persistence is disabled. The local MongoDB instance is also unauthenticated. These bindings are intentionally loopback-only and are not suitable for a shared network.
 
-The API listens on port 4000 and Vite serves the client on port 5173 by default.
+The API listens on port 4000 and Vite serves the client on port 5173 by default. The root \`.env.example\` uses \`mongodb://127.0.0.1:27018/krikbuzz?replicaSet=rs0\` and \`redis://127.0.0.1:6380\` to match these published host ports.
+
+## Windows PowerShell startup
+
+Run these commands from the repository root. Copy the template first with `Copy-Item .env.example .env`, then add your local values. Do not commit `.env`.
+
+On the verified Windows workstation, the API workspace needed an explicit path to the root env file because the workspace command runs with its own working directory. Start the API in its own terminal:
+
+```powershell
+$env:Path = "$env:APPDATA\npm;$env:Path"
+$env:DOTENV_CONFIG_PATH = (Resolve-Path ".env").Path
+yarn workspace @krikbuzz/api dev
+```
+
+Start the web app in a second terminal:
+
+```powershell
+$env:Path = "$env:APPDATA\npm;$env:Path"
+yarn workspace @krikbuzz/web dev
+```
+
+The PATH prepend is a workstation-specific workaround when the system Yarn PowerShell shim is broken and the Yarn 4.6.0 shim is installed under `%APPDATA%\npm`. If Yarn already resolves correctly, use the normal Yarn/Corepack setup. Keep both terminals open while testing.
+
+The verified local environment used Node.js 26.15.1 and Yarn 4.6.0. The repository engine requirement remains Node.js 22 or newer.
+
 
 ## Smoke checks
 
@@ -35,9 +59,11 @@ curl http://localhost:4000/api/ready
 
 Liveness should return HTTP 200 and exactly \`{"status":"ok"}\`. Readiness returns HTTP 200 when MongoDB and configured Redis are ready; otherwise it returns HTTP 503 with \`{"status":"unavailable"}\`.
 
-The API startup sequence connects MongoDB, creates required collection indexes, connects Redis when configured, provisions the optional admin, ensures the demo match exists, attaches the realtime subscriber and WebSocket handler, then starts the HTTP listener and demo simulator.
+The API startup sequence connects MongoDB, creates required collection indexes, connects Redis when configured, provisions the optional admin, ensures the demo match exists, attaches the realtime subscriber and WebSocket handler, then starts the HTTP listener and demo simulator. A successful local run on 2026-12-22 is recorded in [Local Validation](LOCAL_VALIDATION.md).
 
 ## Environment configuration
+
+The committed local Compose mapping uses MongoDB host port \`27018\` and Redis host port \`6380\`; keep \`MONGO_URI\` and \`REDIS_URL\` in the root \`.env\` aligned with those host ports. Inside the Redis container, Redis continues to listen on port \`6379\`.
 
 Use \`.env.example\` as the local template. Important variables:
 
