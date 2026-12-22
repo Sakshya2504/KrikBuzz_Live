@@ -6,7 +6,7 @@ const predictionSchema = new Schema(
     cycle: { type: Number, required: true, min: 0, default: 0 },
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
     userName: { type: String, required: true, trim: true, maxlength: 60 },
-    innings: { type: Number, required: true, min: 1, max: 2 },
+    innings: { type: Number, required: true, min: 1, max: 4 },
     over: { type: Number, required: true, min: 0 },
     bucket: { type: String, enum: ["0-5", "6-10", "11+"], required: true },
     actualBucket: { type: String, enum: ["0-5", "6-10", "11+", null], default: null },
