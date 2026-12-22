@@ -866,6 +866,7 @@ export default function App() {
                       <span className={"external-state-tag state-" + state.toLowerCase()}>{state}</span>
                       <strong>{item.name}</strong>
                       <span className="external-match-meta">{item.matchType?.toUpperCase() ?? "CRICKET"} · {item.teams.join(" vs ") || "Teams to be announced"}</span>
+                      <span className="external-match-capability">{item.fantasyEnabled ? "FANTASY BALL FEED LISTED · PAID API ACCESS" : "SCORE SNAPSHOTS ONLY"}</span>
                       <span className="external-match-scoreline">
                         {item.score.length > 0
                           ? item.score.map((score) => externalScoreLabel(score)).join("  ·  ")
