@@ -274,18 +274,19 @@ export async function scheduleExternalSnapshotCommentary(
 ): Promise<void> {
   if (!env.GEMINI_API_KEY || !env.GEMINI_MODEL) return;
 
-  const match = await MatchModel.findById(matchId).select("source latestSeq innings").lean();
-  if (!match || match.source !== "cricketdata" || match.latestSeq !== sourceSeq) return;
+  const match = await MatchModel.findById(matchId).select("source providerSnapshotSeq innings").lean();
+  if (!match || match.source !== "cricketdata" || match.providerSnapshotSeq !== sourceSeq) return;
 
+  const snapshotCommentarySeq = 1_000_000_000 + sourceSeq;
   const alreadyGenerated = await MatchInsightModel.exists({
     matchId,
     kind: "commentary",
-    sourceSeq
+    sourceSeq: snapshotCommentarySeq
   });
   if (alreadyGenerated) return;
 
   const context = await getMatchContext(matchId);
-  if (context.latestSeq !== sourceSeq || context.source !== "cricketdata") return;
+  if (context.source !== "cricketdata") return;
 
   const result = await generateJson(
     JSON.stringify({
@@ -300,7 +301,8 @@ export async function scheduleExternalSnapshotCommentary(
     matchId,
     kind: "commentary",
     content: result.commentary,
-    sourceSeq,
+    sourceKind: "snapshot",
+    sourceSeq: snapshotCommentarySeq,
     innings: context.innings,
     generatedAt: new Date()
   });
