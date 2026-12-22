@@ -46,6 +46,7 @@ interface ExternalScore {
 
 interface ExternalCricketMatch {
   id: string;
+  internalMatchId: string | null;
   name: string;
   matchType: string | null;
   status: string | null;
@@ -57,6 +58,15 @@ interface ExternalCricketMatch {
   score: ExternalScore[];
   matchStarted: boolean | null;
   matchEnded: boolean | null;
+  fantasyEnabled: boolean;
+  featureSupport: {
+    scoreboard: boolean;
+    fanChat: boolean;
+    askMatch: boolean;
+    leaderboard: boolean;
+    verifiedBallByBall: boolean;
+    overPredictions: boolean;
+  };
 }
 
 interface ExternalFeedResponse {
@@ -279,6 +289,16 @@ export default function App() {
   const [externalFeedLoading, setExternalFeedLoading] = useState(true);
   const [externalFeedError, setExternalFeedError] = useState("");
   const [providerRefreshNonce, setProviderRefreshNonce] = useState(0);
+  const [externalChat, setExternalChat] = useState<ChatMessage[]>([]);
+  const [externalLeaderboard, setExternalLeaderboard] = useState<LeaderboardEntry[]>([]);
+  const [externalCommentary, setExternalCommentary] = useState<Commentary[]>([]);
+  const [externalChatText, setExternalChatText] = useState("");
+  const [externalChatBusy, setExternalChatBusy] = useState(false);
+  const [externalQuestion, setExternalQuestion] = useState("");
+  const [externalAnswer, setExternalAnswer] = useState("");
+  const [externalAnswerSeq, setExternalAnswerSeq] = useState<number | null>(null);
+  const [externalAskBusy, setExternalAskBusy] = useState(false);
+  const [externalFanError, setExternalFanError] = useState("");
   const lastSeqRef = useRef(0);
 
   useEffect(() => {
@@ -622,8 +642,96 @@ export default function App() {
     }
   }
 
+  async function submitExternalChat(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!requireSession() || !selectedExternalMatch?.internalMatchId || !externalChatText.trim()) return;
+
+    setExternalChatBusy(true);
+    setExternalFanError("");
+    try {
+      const result = await apiRequest<{ message: ChatMessage }>(
+        "/api/matches/" + selectedExternalMatch.internalMatchId + "/chat",
+        { method: "POST", body: JSON.stringify({ text: externalChatText.trim() }) },
+        token
+      );
+      setExternalChat((current) => [
+        ...current.filter((item) => item.id !== result.message.id),
+        result.message
+      ].slice(-50));
+      setExternalChatText("");
+    } catch (error) {
+      setExternalFanError(error instanceof Error ? error.message : "Your message could not be sent.");
+    } finally {
+      setExternalChatBusy(false);
+    }
+  }
+
+  async function submitExternalQuestion(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!requireSession() || !selectedExternalMatch?.internalMatchId || !externalQuestion.trim()) return;
+
+    setExternalAskBusy(true);
+    setExternalFanError("");
+    setExternalAnswer("");
+    setExternalAnswerSeq(null);
+    try {
+      const result = await apiRequest<{ answer: string; asOfSeq: number }>(
+        "/api/matches/" + selectedExternalMatch.internalMatchId + "/ask",
+        { method: "POST", body: JSON.stringify({ question: externalQuestion.trim() }) },
+        token
+      );
+      setExternalAnswer(result.answer);
+      setExternalAnswerSeq(result.asOfSeq);
+      setExternalQuestion("");
+    } catch (error) {
+      setExternalFanError(error instanceof Error ? error.message : "The match question could not be answered.");
+    } finally {
+      setExternalAskBusy(false);
+    }
+  }
+
   const selectedExternalMatch =
     externalMatches.find((item) => item.id === selectedExternalMatchId) ?? externalMatches[0] ?? null;
+  const externalFeatureMatchId = selectedExternalMatch?.internalMatchId ?? "";
+
+  useEffect(() => {
+    if (!externalFeatureMatchId) {
+      setExternalChat([]);
+      setExternalLeaderboard([]);
+      setExternalCommentary([]);
+      return;
+    }
+
+    let active = true;
+    let timer: number | undefined;
+
+    async function refreshExternalFanPanels() {
+      try {
+        const [chatResult, leaderboardResult, commentaryResult] = await Promise.all([
+          apiRequest<{ messages: ChatMessage[] }>("/api/matches/" + externalFeatureMatchId + "/chat"),
+          apiRequest<{ leaderboard: LeaderboardEntry[] }>("/api/matches/" + externalFeatureMatchId + "/leaderboard"),
+          apiRequest<{ commentary: Commentary[] }>("/api/matches/" + externalFeatureMatchId + "/commentary")
+        ]);
+        if (!active) return;
+        setExternalChat(chatResult.messages);
+        setExternalLeaderboard(leaderboardResult.leaderboard);
+        setExternalCommentary(commentaryResult.commentary);
+        setExternalFanError("");
+      } catch (error) {
+        if (!active) return;
+        setExternalFanError(error instanceof Error ? error.message : "External match fan features are unavailable.");
+      } finally {
+        if (active) timer = window.setTimeout(() => void refreshExternalFanPanels(), 15_000);
+      }
+    }
+
+    void refreshExternalFanPanels();
+    return () => {
+      active = false;
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, [externalFeatureMatchId]);
+
   const currentExternalScore = selectedExternalMatch?.score.at(-1) ?? null;
   const externalTeamNames = selectedExternalMatch
     ? (selectedExternalMatch.teams.length >= 2
