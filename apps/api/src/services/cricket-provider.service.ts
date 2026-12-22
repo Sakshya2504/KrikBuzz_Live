@@ -219,7 +219,7 @@ async function persistProviderMatches(matches: LiveCricketMatch[], fetchedAt: Da
     }));
 
     const existing = await MatchModel.findById(internalMatchId)
-      .select("latestSeq providerSnapshotSeq hasBallByBall score innings battingTeamIndex status teams title")
+      .select("latestSeq nextBallSeq providerSnapshotSeq hasBallByBall cycle predictionLockVersion startedOverIndex score innings battingTeamIndex status teams title")
       .lean();
 
     const changed = !existing ||
@@ -257,20 +257,15 @@ async function persistProviderMatches(matches: LiveCricketMatch[], fetchedAt: Da
             runs: snapshot.runs,
             wickets: snapshot.wickets,
             legalBalls: snapshot.legalBalls,
-            extras: 0,
+            extras: existing?.hasBallByBall ? (existing.score.extras ?? 0) : 0,
             runRate: snapshot.runRate
           },
           startedOverIndex: existing?.hasBallByBall ? (existing.startedOverIndex ?? snapshot.startedOverIndex) : snapshot.startedOverIndex,
           latestSeq,
-          nextBallSeq: latestSeq + 1,
+          nextBallSeq: existing?.hasBallByBall ? (existing.nextBallSeq ?? latestSeq + 1) : 1,
+          cycle: existing?.cycle ?? 0,
+          predictionLockVersion: existing?.predictionLockVersion ?? 0,
           ...(snapshot.startedAt ? { startedAt: snapshot.startedAt } : {})
-        },
-        $setOnInsert: {
-          _id: internalMatchId,
-          cycle: 0,
-          nextBallSeq: 1,
-          predictionLockVersion: 0,
-          providerSnapshotSeq: 0
         }
       },
       { upsert: true }
