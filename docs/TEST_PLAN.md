@@ -146,7 +146,6 @@ Capture the chat and leaderboard before restart. Restart only the API process; d
 For a controlled WebSocket check, run:
 
 ```powershell
-$env:Path = "$env:APPDATA\npm;$env:Path"
 $env:LOAD_CLIENTS = "5"
 $env:LOAD_DURATION_MS = "10000"
 $env:LOAD_MAX_DELAY_MS = "1000"
