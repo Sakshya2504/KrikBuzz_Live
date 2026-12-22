@@ -93,7 +93,7 @@ function clean(value: string | null | undefined): string | null {
 
 function parseLegalBalls(overs: string | null): number {
   if (!overs) return 0;
-  const match = /^(\\d+)(?:\\.(\\d))?$/.exec(overs.trim());
+  const match = /^(\d+)(?:\\.(\d))?$/.exec(overs.trim());
   if (!match) return 0;
 
   const completedOvers = Number(match[1]);
@@ -109,7 +109,7 @@ function statusFromProvider(match: LiveCricketMatch): "scheduled" | "live" | "co
   if (/won|draw|tie|no result|abandoned|cancelled|complete|stumps/.test(status)) {
     return "completed";
   }
-  if (match.matchStarted === true || /live|in progress|innings|day \\d/.test(status)) {
+  if (match.matchStarted === true || /live|in progress|innings|day \d/.test(status)) {
     return "live";
   }
   return "scheduled";
@@ -125,7 +125,7 @@ function matchFormat(matchType: string | null): "T20" | "ODI" | "Test" {
 function teamShortName(name: string, teamInfo: LiveCricketMatch["teamInfo"]): string {
   const info = teamInfo.find((team) => team.name?.toLowerCase() === name.toLowerCase());
   if (info?.shortName) return info.shortName.slice(0, 8).toUpperCase();
-  const words = name.split(/\\s+/).filter(Boolean);
+  const words = name.split(/\s+/).filter(Boolean);
   if (words.length > 1) return words.map((word) => word[0]).join("").slice(0, 8).toUpperCase();
   return name.replace(/[^a-z0-9]/gi, "").slice(0, 3).toUpperCase() || "TEAM";
 }
@@ -179,7 +179,7 @@ function scoreSnapshot(match: LiveCricketMatch) {
   const wickets = Math.min(current?.wickets ?? 0, 10);
   const legalBalls = parseLegalBalls(current?.overs ?? null);
   const inningText = (current?.inning ?? "").toLowerCase();
-  const inningsMatch = /inning\\s*([1-4])/.exec(inningText);
+  const inningsMatch = /inning\s*([1-4])/.exec(inningText);
   const innings = Number(inningsMatch?.[1] ?? Math.min(Math.max(match.score.length, 1), 4));
   const teamIndex = match.teams.findIndex((team) => inningText.includes(team.toLowerCase()));
   const battingTeamIndex = teamIndex >= 0 ? teamIndex : (innings - 1) % 2;
