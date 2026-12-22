@@ -835,6 +835,10 @@ export default function App() {
         } catch {
           return;
         }
+        if (message.type === "sync") {
+          socket?.close(1012, "Realtime stream recovered. Reconnecting to synchronize.");
+          return;
+        }
         if (message.type !== "ball" || message.matchId !== externalFeatureMatchId) return;
         if (message.seq <= externalLastSeqRef.current) return;
 
