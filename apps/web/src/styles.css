@@ -896,3 +896,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .external-fan-zone { padding: 13px; }
   .external-fan-panel { padding: 13px; }
 }
+
+.external-match-capability {
+  color: #e0b873;
+  font-size: 6px;
+  font-weight: 850;
+  letter-spacing: .08em;
+}
