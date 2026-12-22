@@ -806,6 +806,62 @@ export default function App() {
   const externalRecentOver = externalBalls.filter((ball) =>
     ball.innings === externalCurrentInnings && ball.overIndex === externalCurrentOverIndex
   ).slice(-12);
+  useEffect(() => {
+    if (!externalFeatureMatchId || !externalMatchSummary?.hasBallByBall) return;
+
+    let stopped = false;
+    let socket: WebSocket | null = null;
+    let retryTimer: number | undefined;
+    let retryDelay = 750;
+
+    const connect = () => {
+      if (stopped) return;
+      try {
+        socket = new WebSocket(makeSocketUrl(externalFeatureMatchId, externalLastSeqRef.current));
+      } catch {
+        retryTimer = window.setTimeout(connect, retryDelay);
+        retryDelay = Math.min(retryDelay * 2, 8_000);
+        return;
+      }
+
+      socket.onopen = () => {
+        retryDelay = 750;
+      };
+
+      socket.onmessage = (event: MessageEvent<string>) => {
+        let message: RealtimeMessage;
+        try {
+          message = JSON.parse(event.data) as RealtimeMessage;
+        } catch {
+          return;
+        }
+        if (message.type !== "ball" || message.matchId !== externalFeatureMatchId) return;
+        if (message.seq <= externalLastSeqRef.current) return;
+
+        externalLastSeqRef.current = message.seq;
+        setExternalBalls((current) => [
+          ...current.filter((item) => item.seq !== message.seq),
+          message
+        ].slice(-48));
+      };
+
+      socket.onclose = () => {
+        if (stopped) return;
+        retryTimer = window.setTimeout(connect, retryDelay);
+        retryDelay = Math.min(retryDelay * 2, 8_000);
+      };
+
+      socket.onerror = () => socket?.close();
+    };
+
+    connect();
+    return () => {
+      stopped = true;
+      if (retryTimer !== undefined) window.clearTimeout(retryTimer);
+      socket?.close();
+    };
+  }, [externalFeatureMatchId, externalMatchSummary?.hasBallByBall]);
+
   const currentExternalScore = selectedExternalMatch?.score.at(-1) ?? null;
   const externalTeamNames = selectedExternalMatch
     ? (selectedExternalMatch.teams.length >= 2
