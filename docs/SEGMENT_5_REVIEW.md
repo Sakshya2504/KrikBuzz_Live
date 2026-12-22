@@ -45,3 +45,8 @@ The p95 threshold in the load script is a configured diagnostic threshold, not a
 ## Production limitations
 
 No production cloud environment was provisioned. No API/web container images, deployment manifests, managed database configuration, CI/CD workflow, backups, central metrics or executed disaster-recovery exercise were created. A cloud operator must configure and validate those items before production use.
+
+
+## Local verification addendum - 2026-12-22
+
+The local Compose Redis and MongoDB services reached healthy status; Redis returned `PONG` and MongoDB reported replica-set state `PRIMARY`. After an API restart, a five-client WebSocket diagnostic ran for 10 seconds: 5/5 clients connected, 25 events were received, and the script reported zero gaps, duplicates or client errors. Reported event age was p50 3 ms, p95 4 ms and maximum 4 ms. This was a single-API, five-client local diagnostic. The default 50-client run and multi-process Redis fan-out/reconnect test were not captured. See [Local Validation](LOCAL_VALIDATION.md).
