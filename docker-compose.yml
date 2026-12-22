@@ -1,0 +1,21 @@
+services:
+  mongodb:
+    image: mongo:8
+    container_name: krikbuzz-mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-krikbuzz_dev}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Set MONGO_ROOT_PASSWORD in your local .env file}
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - krikbuzz_mongodb_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+volumes:
+  krikbuzz_mongodb_data:
