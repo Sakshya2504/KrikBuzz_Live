@@ -2,45 +2,69 @@
 
 ## Current implementation
 
-The API reads CricketData's `currentMatches` endpoint on the server. The provider key remains in the API environment and is never sent to the browser. The result is cached for the configured `CRICKET_API_CACHE_TTL_MS` period (20 minutes by default on the free-plan configuration).
+The API reads CricketData's `currentMatches` endpoint on the server. The provider key remains in the API environment and is never sent to the browser. The result is cached for the configured `CRICKET_API_CACHE_TTL_MS` period (20 minutes by default).
 
-Matches with exactly two teams are also upserted into MongoDB as match records with IDs prefixed by `cd_`. This allows existing match-scoped services to work without changing their storage keys:
+Matches with exactly two teams are upserted into MongoDB as match records with IDs prefixed by `cd_`. Existing match-specific services can use these IDs for:
 
-- Match-specific fan chat and moderation
+- Fan chat and Gemini moderation
 - Ask the Match, grounded in the latest persisted provider score snapshot
 - Match-specific leaderboard reads
-- AI match-state notes after meaningful provider score changes, when Gemini is configured
+- AI match-state notes after meaningful provider score changes
 
 The existing `demo` record and simulator remain separate and unchanged.
 
-## Important data-source boundary
+## Ball-by-ball and prediction groundwork
 
-`currentMatches` supplies a score snapshot (runs, wickets, overs, status and teams). It is not a verified delivery event stream. Therefore external match records currently set `hasBallByBall=false`, the API rejects over predictions for those records, and the UI does not present snapshot changes as real deliveries.
+The feature branch now includes:
 
-The demo's ball tracker and over predictions continue to operate only on the demo match. Do not create `BallModel` records from score deltas: a provider snapshot can skip deliveries or multiple overs, which would fabricate delivery-level data and make over scoring unreliable.
+- Provider event-key storage and a unique index for idempotent delivery ingestion.
+- A canonical provider-delivery ingestion service that validates each event against the shared cricket scoring contract, writes genuine deliveries, publishes the existing WebSocket ball event, and scores a prediction only when the adapter marks an over complete.
+- A real-match delivery tracker and over-prediction UI. They remain locked while `hasBallByBall=false`.
+- Separate provider snapshot sequence and delivery sequence counters. Snapshot changes must never be represented as delivery sequence numbers.
+- Match-format over limits for T20, ODI and Test prediction requests.
 
-## What is needed to finish full live-match parity
+The ingestion service accepts normalized delivery events. The CricketData-specific payload mapper is not enabled yet because the authenticated Fantasy API response needs to be verified against an actual match payload before mapping fields such as legal-ball status, extras, wicket type and over completion. Do not fabricate these fields from score deltas.
 
-CricketData documents its Fantasy APIs separately for detailed scorecards and ball-by-ball data. The provider currently marks per-match availability with `fantasyEnabled`. Before enabling real-match ball tracking and over predictions:
+## Provider endpoint and billing gate
 
-1. Confirm the account's Fantasy API entitlement and trial/credit rules.
-2. Obtain the provider's current ball-by-ball endpoint and response schema from its authenticated member API documentation or support.
-3. Validate the response with a real match payload and map each delivery to the existing delivery contract, including extras, legal-ball status and wickets.
-4. Persist deliveries idempotently, advance match sequence cursors only for genuine provider events, and score predictions only after a provider-confirmed over is complete.
-5. Enable `hasBallByBall` only after the adapter has passed fixture tests and an end-to-end live-match validation.
+CricketData documents Fantasy APIs separately from the free current-match snapshot API. Its Fantasy API documentation says Fantasy endpoints are available on paid plans; using them under Lifetime Free incurs a usage penalty. The provider's launch notice specifies 10 credits per Fantasy API hit on Lifetime Free and 1 credit per hit on a paid plan.
 
-Do not enable the Fantasy API automatically on a Lifetime Free key. The provider lists Fantasy API as Trial Mode for that plan and has documented a 10-credit charge per Fantasy API hit for Lifetime Free accounts. Check the member dashboard before turning on polling.
+For that reason, Fantasy access is opt-in and disabled by default:
+
+```env
+CRICKET_FANTASY_API_ENABLED=false
+CRICKET_FANTASY_API_ACKNOWLEDGED=false
+```
+
+The application includes one admin-only, manually invoked schema-inspection route:
+
+`POST /api/cricket/:providerMatchId/fantasy-scorecard/inspect`
+
+It calls the documented `match_scorecard` endpoint once and returns a bounded response-shape summary (field paths and sample types/values), not the raw payload or API key. It is not polled automatically. It is blocked unless both Fantasy environment flags are explicitly enabled, and only works when the provider marks the match `fantasyEnabled=true`.
+
+Do not enable this on a Lifetime Free key unless you knowingly accept the documented 10-credit usage penalty. Check the provider member area and plan before making the inspection call. The exact ball-by-ball endpoint and response schema must be confirmed in the authenticated provider documentation; a scorecard response alone must not be assumed to contain per-delivery events.
+
+## Completing the provider adapter
+
+After the provider response shape and ball endpoint are confirmed:
+
+1. Implement a schema-validated mapper from provider deliveries to `NormalizedProviderDelivery`.
+2. Derive stable provider event keys and preserve source ordering.
+3. Set `completesOver=true` only when the provider confirms that the over ended.
+4. Call `importProviderDeliveries` with the normalized batch.
+5. Verify idempotency by importing the same batch twice, and verify that only the first import inserts events.
+6. Confirm the API's ball sequence, WebSocket replay, over tracker, and points scoring against a live match before setting the match's `hasBallByBall` capability.
 
 ## API surfaces
 
-- `GET /api/cricket/live`: cached provider current-match snapshot plus internal match IDs and feature support indicators.
-- `GET /api/matches`: includes demo and persisted external match summaries with their source and feature capability flags.
+- `GET /api/cricket/live`: cached provider current-match snapshot, internal match IDs and per-match Fantasy availability.
+- `GET /api/matches`: includes demo and persisted external match summaries with source, capability flags, and independent snapshot / delivery sequence values.
 - Existing `/api/matches/:id/chat`, `/leaderboard`, `/commentary`, and `/ask` endpoints accept the persisted external match ID.
-- `GET /api/matches/:id/balls` reports `ballByBallAvailable=false` and an empty ball list until verified deliveries are connected.
+- `GET /api/matches/:id/balls` reports `ballByBallAvailable=false` and an empty ball list until validated provider deliveries are imported.
 
 ## Operational notes
 
 - Keep `.env` out of Git and never expose `CRICKET_API_KEY` to Vite.
-- The 20-minute in-process cache is deliberately conservative for the 100-hit/day Lifetime Free quota. It can make the displayed provider score older than the provider's own data.
-- The current external match panels poll KrikBuzz's own API for chat, leaderboard and AI notes; those requests do not consume CricketData hits.
-- External snapshot revision numbers are not ball sequence numbers. Do not connect the external match IDs to the existing ball-replay WebSocket until a distinct snapshot event contract is implemented.
+- The 20-minute current-match cache is conservative for the Lifetime Free 100-hit/day basic API allowance. Provider snapshots may be older than the provider's own latest data.
+- The current external match panels poll KrikBuzz's own API for chat, leaderboard, commentary and imported deliveries; those requests do not consume CricketData hits.
+- Provider snapshot revisions are never used as ball sequence numbers. Only validated provider deliveries can be sent through the existing ball replay WebSocket.
