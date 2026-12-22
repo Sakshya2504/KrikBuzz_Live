@@ -672,7 +672,7 @@ export default function App() {
         <div className="topbar-actions">
           <div className={"connection-pill " + (socketState === "live" ? "connection-live" : "")} role="status" aria-live="polite">
             <span className="connection-dot" />
-            {socketState === "live" ? "LIVE SYNC" : socketState === "offline" ? "RECONNECTING" : "CONNECTING"}
+            {socketState === "live" ? "DEMO SYNC" : socketState === "offline" ? "DEMO OFFLINE" : "DEMO CONNECTING"}
           </div>
           {user ? (
             <button className="account-button" type="button" onClick={() => {
@@ -702,8 +702,8 @@ export default function App() {
           </div>
           <div className="welcome-meta">
             <span className="meta-label">MATCH CENTRE</span>
-            <strong>01 <span>/ 01</span></strong>
-            <span className="meta-caption">LIVE DEMO ARENA</span>
+            <strong>{String(externalMatches.length).padStart(2, "0")} <span>/ MATCHES</span></strong>
+            <span className="meta-caption">CRICKETDATA FEED</span>
           </div>
         </section>
 
