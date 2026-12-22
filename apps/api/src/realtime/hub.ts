@@ -16,6 +16,15 @@ interface ChatBroadcast {
   createdAt: string;
 }
 
+interface CommentaryBroadcast {
+  id: string;
+  matchId: string;
+  text: string;
+  sourceSeq: number;
+  innings: number;
+  createdAt: string;
+}
+
 interface MatchPeer {
   socket: WebSocket;
   matchId: string;
@@ -40,7 +49,7 @@ const MAX_BUFFERED_BYTES = 1_000_000;
 const REPLAY_BATCH_SIZE = 500;
 
 function rejectUpgrade(socket: Duplex, status: number, reason: string): void {
-  socket.write(`HTTP/1.1 ${status} ${reason}\r\nConnection: close\r\n\r\n`);
+  socket.write("HTTP/1.1 " + status + " " + reason + "\r\nConnection: close\r\n\r\n");
   socket.destroy();
 }
 
@@ -101,6 +110,7 @@ function sendJson(socket: WebSocket, payload: unknown): void {
 
 function toBallEvent(ball: {
   matchId: string;
+  cycle: number;
   seq: number;
   innings: number;
   overIndex: number;
@@ -225,14 +235,11 @@ async function replayBeforeLive(peer: MatchPeer): Promise<void> {
 
       const hasQueuedNewerEvent = peer.pending.size > 0;
       if (peer.lastSeq >= snapshot.latestSeq && !hasQueuedNewerEvent) {
-        // No await occurs between this check and the flag change. Publications
-        // after this point enter the live queue rather than the replay buffer.
         peer.replaying = false;
         void drainPeer(peer);
         return;
       }
 
-      // A bounded batch may leave more rows under the same watermark.
       if (storedBalls.length === REPLAY_BATCH_SIZE) continue;
 
       if (peer.lastSeq < snapshot.latestSeq && storedBalls.length === 0) {
@@ -270,6 +277,13 @@ export function publishBall(event: BallEvent): void {
 export function publishChatMessage(message: ChatBroadcast): void {
   const payload = { type: "chat", message };
   for (const peer of peersByMatch.get(message.matchId) ?? []) {
+    sendJson(peer.socket, payload);
+  }
+}
+
+export function publishCommentary(commentary: CommentaryBroadcast): void {
+  const payload = { type: "commentary", commentary };
+  for (const peer of peersByMatch.get(commentary.matchId) ?? []) {
     sendJson(peer.socket, payload);
   }
 }
@@ -334,7 +348,6 @@ export function attachRealtime(server: HttpServer): () => void {
       webSocket.on("pong", () => { peer.alive = true; });
 
       webSocket.on("message", () => {
-        // The socket is a read-only stream. Writes use authenticated HTTP routes.
         webSocket.close(1008, "This connection is read-only.");
       });
 

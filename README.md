@@ -11,7 +11,7 @@ Development is organized into five reviewed segments.
 | 1 | Monorepo, client shell, API foundation and security defaults | Implemented, runtime verification pending |
 | 2 | MongoDB persistence, authentication, roles, match reads and scoring engine | Implemented, runtime verification pending |
 | 3 | Live simulator, WebSocket replay, predictions, leaderboard and moderated chat | Implemented, runtime verification pending |
-| 4 | Premium match UI, 3D interactions, Gemini commentary and grounded Ask the Match | Planned |
+| 4 | Premium live match UI, fan interactions, Gemini commentary and grounded Ask the Match | Implemented, runtime verification pending |
 | 5 | Hardening, load validation, Redis scale-out and deployment | Planned |
 
 ## Technology
@@ -20,7 +20,7 @@ Development is organized into five reviewed segments.
 - API: Node.js, Express 5 and TypeScript
 - Data: MongoDB with Mongoose
 - Realtime: WebSockets, with Redis pub/sub planned for horizontal fan-out
-- AI: Google Gemini through server-side moderation and later match intelligence features
+- AI: Google Gemini through server-side moderation, commentary and match Q&A
 - Contracts: shared Zod schemas for runtime validation
 
 ## Requirements
@@ -28,18 +28,18 @@ Development is organized into five reviewed segments.
 - Node.js 22 or newer
 - Yarn 4 through Corepack
 - Docker with the Compose plugin
-- A Gemini API key and model enabled for your account to post moderated chat
+- A Gemini API key and model enabled for your account
 
 ## First-time setup
 
-1. Copy `.env.example` to `.env`.
+1. Copy .env.example to .env.
 2. Replace the development JWT secret before using any shared environment.
-3. Add `GEMINI_API_KEY` and `GEMINI_MODEL` to your local API environment to enable chat posting.
-4. Install dependencies with `yarn install`.
-5. Start the local MongoDB replica set and wait for it to become healthy with `docker compose up -d --wait`.
-6. Start the API and web app with `yarn dev`.
+3. Add GEMINI_API_KEY and GEMINI_MODEL to the API environment. These enable chat moderation, live commentary and Ask the Match.
+4. Install dependencies with yarn install.
+5. Start the local MongoDB replica set and wait for it to become healthy with docker compose up -d --wait.
+6. Start the API and web app with yarn dev.
 
-The web app runs at `http://localhost:5173`. The API runs at `http://localhost:4000`. The WebSocket endpoint is `ws://localhost:4000/ws?matchId=demo&since=0`.
+The web app runs at http://localhost:5173. The API runs at http://localhost:4000. The WebSocket endpoint is ws://localhost:4000/ws?matchId=demo&since=0.
 
 The local database is unauthenticated but bound to loopback only. Do not expose it to a network. Use authenticated, TLS-enabled MongoDB in production.
 
@@ -47,42 +47,49 @@ The local database is unauthenticated but bound to loopback only. Do not expose 
 
 | Command | Purpose |
 | --- | --- |
-| `yarn dev` | Start the API and web app |
-| `yarn build` | Build contracts, API and web app |
-| `yarn typecheck` | Type-check all workspaces |
-| `yarn test` | Run API, scoring, simulator, prediction and chat limiter tests |
-| `yarn format` | Format the repository |
-| `yarn format:check` | Check formatting without changing files |
+| yarn dev | Start the API and web app |
+| yarn build | Build contracts, API and web app |
+| yarn typecheck | Type-check all workspaces |
+| yarn test | Run API, scoring, simulator, prediction, chat limiter and AI trigger tests |
+| yarn format | Format the repository |
+| yarn format:check | Check formatting without changing files |
 
-## Segment 2 API contracts
+## API contracts
 
-- `GET /api/health` returns exactly `{ "status": "ok" }`.
-- `GET /api/ready` reports whether MongoDB is connected.
-- `POST /api/auth/signup` accepts `{ "email", "password", "name" }`.
-- `POST /api/auth/login` accepts `{ "email", "password" }`.
-- Both auth routes return `{ "token", "user" }`. Public signup always creates a fan.
-- `GET /api/auth/me` requires a Bearer token and returns the current server-side user and role.
+- GET /api/health returns exactly { "status": "ok" }.
+- GET /api/ready reports whether MongoDB is connected.
+- POST /api/auth/signup accepts { "email", "password", "name" }.
+- POST /api/auth/login accepts { "email", "password" }.
+- Both auth routes return { "token", "user" }. Public signup always creates a fan.
+- GET /api/auth/me requires a Bearer token and returns the current server-side user and role.
+- GET /api/matches returns persisted match summaries, current score and the next prediction window.
+- GET /api/matches/:id/balls?since=<seq> returns stored balls with seq > since, ordered ascending.
+- GET /api/matches/:id/commentary returns the latest persisted Gemini commentary entries.
+- POST /api/matches/:id/predictions requires a fan Bearer token and accepts { "innings", "over", "bucket" }. over is one-based, so 1 means the first over.
+- GET /api/matches/:id/leaderboard returns the match leaderboard.
+- GET /api/matches/:id/chat returns the latest fifty approved messages.
+- POST /api/matches/:id/chat requires a fan Bearer token and accepts { "text" }. Gemini moderation must approve the message or the API fails closed.
+- POST /api/matches/:id/ask requires a fan Bearer token and accepts { "question" }. Gemini receives the current persisted score and the latest ten stored deliveries as grounding context. The endpoint is rate-limited.
+- POST /api/matches/:id/simulate requires an admin Bearer token and advances the demo by one delivery.
+- /ws?matchId=<id>&since=<seq> replays all committed missed balls before sending live ball messages. Chat, leaderboard and commentary updates are also delivered on this socket.
 
-## Segment 3 API contracts
+The demo simulator begins after the API connects to MongoDB and ensures the demo match exists. It targets one delivery every two seconds and cycles through two innings indefinitely while keeping the match-wide sequence number increasing.
 
-- `GET /api/matches` returns persisted matches and score summaries.
-- `GET /api/matches/:id/balls?since=<seq>` returns stored balls with `seq > since`, ordered ascending.
-- `POST /api/matches/:id/predictions` requires a Bearer token and accepts `{ "innings", "over", "bucket" }`. `over` is one-based, so `1` means the first over.
-- `GET /api/matches/:id/leaderboard` returns the match leaderboard.
-- `GET /api/matches/:id/chat` returns the latest fifty approved messages.
-- `POST /api/matches/:id/chat` requires a Bearer token and accepts `{ "text" }`. Gemini moderation must approve the message or the API fails closed.
-- `POST /api/matches/:id/simulate` requires an admin Bearer token and advances the demo by one delivery.
-- `/ws?matchId=<id>&since=<seq>` replays all committed missed balls before sending live ball messages. Chat and leaderboard updates are also delivered on this socket.
+## Segment 4 experience
 
-The demo simulator begins after the API connects to MongoDB and ensures the `demo` match exists. It targets one delivery every two seconds and cycles through two innings indefinitely while keeping the match-wide sequence number increasing.
+The web client now includes a live scoreboard, current-over tracker, recent ball feed, responsive fan zone, prediction form, moderated chat, leaderboard, Gemini commentary feed and Ask the Match panel. It reconnects to the WebSocket stream from the last applied sequence so the server can replay any missed deliveries.
+
+The client keeps its Bearer token in React memory only. Refreshing the page ends the browser session and requires signing in again; the token is not stored in local or session storage.
+
+Gemini commentary is generated for wickets, boundaries and completed overs. It is deliberately non-blocking: a provider timeout or failure never delays the committed ball or live scoreboard. Ask the Match is an authenticated, bounded question endpoint. Its answer is generated from a match snapshot and recent persisted deliveries; facts outside that context should be reported as unavailable.
 
 ## Admin account
 
-An administrator is provisioned only when both `ADMIN_EMAIL` and `ADMIN_PASSWORD` are set in the API environment. Public signup always creates a fan account and rejects extra role fields. Keep admin credentials only in your local `.env` file or a production secret manager.
+An administrator is provisioned only when both ADMIN_EMAIL and ADMIN_PASSWORD are set in the API environment. Public signup always creates a fan account and rejects extra role fields. Keep admin credentials only in your local .env file or a production secret manager.
 
-## Security
+## Security and operational limits
 
-The API uses explicit CORS allowlisting, Helmet, bounded JSON bodies, rate limits, bcrypt password hashing, signed short-lived JWTs, database-backed roles, strict schema validation, transactional score writes and centralized error responses. Gemini moderation fails closed. This is a defence-in-depth baseline, not a guarantee that software can never be attacked.
+The API uses explicit CORS allowlisting, Helmet, bounded JSON bodies, rate limits, bcrypt password hashing, signed short-lived JWTs, database-backed roles, strict schema validation, transactional score writes and centralized error responses. Gemini moderation fails closed. Gemini keys stay on the server. This is a defence-in-depth baseline, not a guarantee that software can never be attacked.
 
 WebSocket fan-out and chat rate limits are currently process-local. Redis-based coordination and load testing remain follow-up work before multi-instance or large-scale capacity claims.
 

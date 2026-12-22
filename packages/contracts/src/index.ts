@@ -149,6 +149,7 @@ export type DeliveryInput = z.infer<typeof deliveryInputSchema>;
 export const ballEventSchema = z.object({
   type: z.literal("ball"),
   matchId: matchIdSchema,
+  cycle: z.number().int().min(0),
   seq: z.number().int().positive(),
   innings: inningsSchema,
   overIndex: z.number().int().min(0),

@@ -1,14 +1,17 @@
 import { Router } from "express";
+import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { formatOvers } from "../cricket/scoring.js";
 import { AppError } from "../lib/app-error.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import { BallModel } from "../models/ball.model.js";
 import { ChatMessageModel } from "../models/chat-message.model.js";
+import { MatchInsightModel } from "../models/match-insight.model.js";
 import { MatchModel } from "../models/match.model.js";
 import { matchIdSchema, runsBucketSchema } from "@krikbuzz/contracts";
 import { consumeChatAllowance } from "../services/chat-rate-limit.service.js";
 import { moderateChatText } from "../services/chat-moderation.service.js";
+import { askMatchQuestion } from "../services/gemini-match-intelligence.service.js";
 import { getLeaderboard, placePrediction } from "../services/prediction.service.js";
 import { simulateOneDelivery } from "../services/demo-simulator.service.js";
 import { publishChatMessage } from "../realtime/hub.js";
@@ -24,10 +27,28 @@ const predictionBodySchema = z.object({
 const chatBodySchema = z.object({
   text: z.string().trim().min(1).max(400)
 }).strict();
+const askBodySchema = z.object({
+  question: z.string().trim().min(8).max(500)
+}).strict();
+
+const askRateLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 8,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_request, response) => {
+    response.status(429).json({
+      error: {
+        code: "ASK_RATE_LIMITED",
+        message: "You have reached the match question limit. Try again in a minute."
+      }
+    });
+  }
+});
 
 matchesRouter.get("/", async (_request, response) => {
   const matches = await MatchModel.find()
-    .select("_id title format status teams innings battingTeamIndex cycle score latestSeq startedAt updatedAt")
+    .select("_id title format status teams innings battingTeamIndex cycle score latestSeq startedOverIndex startedAt updatedAt")
     .sort({ updatedAt: -1 })
     .lean();
 
@@ -45,6 +66,8 @@ matchesRouter.get("/", async (_request, response) => {
         ...match.score,
         overs: formatOvers(match.score.legalBalls)
       },
+      predictionOver: Math.floor(match.score.legalBalls / 6) + 1,
+      predictionOpen: match.score.wickets < 10 && match.score.legalBalls < 120 && match.startedOverIndex < Math.floor(match.score.legalBalls / 6) && Math.floor(match.score.legalBalls / 6) + 1 <= 20,
       latestSeq: match.latestSeq,
       startedAt: match.startedAt
     }))
@@ -78,6 +101,7 @@ matchesRouter.get("/:id/balls", async (request, response, next) => {
     balls: balls.map((ball) => ({
       type: "ball",
       matchId: ball.matchId,
+      cycle: ball.cycle,
       seq: ball.seq,
       innings: ball.innings,
       overIndex: ball.overIndex,
@@ -96,7 +120,7 @@ matchesRouter.get("/:id/balls", async (request, response, next) => {
   });
 });
 
-matchesRouter.post("/:id/predictions", requireAuth, async (request, response, next) => {
+matchesRouter.post("/:id/predictions", requireAuth, requireRole("fan"), async (request, response, next) => {
   const matchId = matchIdSchema.safeParse(request.params.id);
   const body = predictionBodySchema.safeParse(request.body);
 
@@ -166,7 +190,57 @@ matchesRouter.get("/:id/chat", async (request, response, next) => {
   });
 });
 
-matchesRouter.post("/:id/chat", requireAuth, async (request, response, next) => {
+matchesRouter.get("/:id/commentary", async (request, response, next) => {
+  const matchId = matchIdSchema.safeParse(request.params.id);
+  if (!matchId.success) {
+    next(new AppError(400, "VALIDATION_ERROR", "The match id is invalid."));
+    return;
+  }
+
+  const exists = await MatchModel.exists({ _id: matchId.data });
+  if (!exists) {
+    next(new AppError(404, "MATCH_NOT_FOUND", "The requested match was not found."));
+    return;
+  }
+
+  const entries = await MatchInsightModel.find({
+    matchId: matchId.data,
+    kind: "commentary"
+  })
+    .sort({ generatedAt: -1 })
+    .limit(20)
+    .lean();
+
+  response.status(200).json({
+    commentary: entries.reverse().map((entry) => ({
+      id: String(entry._id),
+      matchId: entry.matchId,
+      text: entry.content,
+      sourceSeq: entry.sourceSeq,
+      innings: entry.innings,
+      createdAt: entry.generatedAt.toISOString()
+    }))
+  });
+});
+
+matchesRouter.post("/:id/ask", requireAuth, requireRole("fan"), askRateLimiter, async (request, response, next) => {
+  const matchId = matchIdSchema.safeParse(request.params.id);
+  const body = askBodySchema.safeParse(request.body);
+
+  if (!matchId.success || !body.success) {
+    next(new AppError(400, "VALIDATION_ERROR", "The match question is invalid."));
+    return;
+  }
+
+  try {
+    const result = await askMatchQuestion(matchId.data, body.data.question);
+    response.status(200).json(result);
+  } catch (error) {
+    next(error);
+  }
+});
+
+matchesRouter.post("/:id/chat", requireAuth, requireRole("fan"), async (request, response, next) => {
   const matchId = matchIdSchema.safeParse(request.params.id);
   const body = chatBodySchema.safeParse(request.body);
 

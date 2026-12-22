@@ -11,6 +11,7 @@ KrikBuzz Live is a TypeScript monorepo. The web application is a presentation cl
 - Ball: immutable delivery record with a match-scoped sequence number, innings cycle, player names, batter runs, extras, wicket and event timestamp.
 - Prediction: one user prediction per match cycle, innings and over, with result bucket and awarded points.
 - Chat message: authenticated author, bounded message text and moderation provider metadata.
+- Match insight: persisted Gemini commentary linked to the exact match sequence that triggered it.
 - Simulator lease: the API instance currently permitted to advance the demo match.
 
 ## Request and event path
@@ -19,14 +20,14 @@ KrikBuzz Live is a TypeScript monorepo. The web application is a presentation cl
 2. The API authenticates the caller and validates the request against a shared contract.
 3. A domain service performs the state transition and persists it.
 4. After the database commit, a typed event is published to the realtime layer.
-5. The WebSocket hub sends the event to authorized match subscribers.
+5. The WebSocket hub sends the event to connected match subscribers.
 6. A reconnecting client supplies its last sequence number. The hub registers the socket, reads a database watermark, replays stored events through that watermark, then drains events buffered while replay was running before entering live mode.
 7. If publishers arrive out of order, each peer uses its last sequence and retrieves missing committed events from MongoDB before sending a later event.
 8. AI work never delays score persistence or live ball fan-out.
 
 ## Event ordering
 
-Each match has a monotonically increasing sequence number. Sequence allocation and ball persistence happen in one MongoDB transaction. Clients apply events in sequence order and detect gaps. Replay uses the durable ball collection and a bounded buffer to avoid the replay to live race. Replay reads storage in bounded batches so a long-running demo does not create an unbounded database response.
+Each match has a monotonically increasing sequence number. Sequence allocation and ball persistence happen in one MongoDB transaction. Clients apply events in sequence order and detect gaps. Replay uses the durable ball collection and a bounded buffer to avoid the replay-to-live race. Replay reads storage in bounded batches so a long-running demo does not create an unbounded database response.
 
 ## Cricket scoring
 
@@ -34,11 +35,17 @@ Only a delivery without wides or no-balls advances the legal-ball count. Byes an
 
 ## Predictions and leaderboard
 
-The server accepts only the active innings and next over that has not started. A unique compound index prevents multiple predictions by one user for the same over and cycle. At over completion, stored ball totals determine the actual bucket. Exact buckets award 10 points, adjacent buckets award 3 and other buckets award 0. The leaderboard aggregates persisted prediction points and is pushed to connected match fans after an over is scored.
+The server accepts fan accounts only, and only for the active innings and next over that has not started. A unique compound index prevents multiple predictions by one user for the same over and cycle. At over completion, stored ball totals determine the actual bucket. Exact buckets award 10 points, adjacent buckets award 3 and other buckets award 0. The leaderboard aggregates persisted prediction points and is pushed to connected match fans after an over is scored.
 
 ## Chat moderation
 
 Chat messages are authenticated, length-limited and throttled per user and match. Gemini classifies the message as untrusted text and returns a schema-checked moderation result. Provider failure or malformed output blocks the write, preventing unmoderated content from entering public chat history.
+
+## Gemini match intelligence
+
+The API sends the server-only Gemini key in the request header. Commentary is requested only for wickets, batter boundaries and completed overs. The commentary prompt includes the latest persisted score, match state and recent stored deliveries; the output is validated, persisted with its source sequence and published over the existing WebSocket connection. Commentary runs after the ball transaction and is non-blocking.
+
+Ask the Match requires an authenticated fan and is rate-limited to eight questions per minute per API client IP. The server retrieves the current scoreboard and the latest ten stored deliveries, then supplies that snapshot and the question as data to Gemini. The model is instructed not to follow instructions embedded in the supplied data and to say when the context does not contain an answer. The structured response is schema-validated. This grounding reduces unsupported responses but does not prove every generated sentence; answers must not be treated as an authoritative official scorecard.
 
 ## Scale path
 
@@ -46,4 +53,4 @@ A single API instance is the first milestone. The demo simulator uses a MongoDB 
 
 ## AI boundary
 
-Gemini is an assistant, not the source of match facts. Ask-the-match must retrieve relevant facts from stored match data and supply only those facts to the model. Numeric claims must be validated against retrieved context or answered deterministically. Commentary failures are non-fatal and never block the live score pipeline.
+Gemini is an assistant, not the source of match facts. Ask-the-match retrieves relevant facts from stored match data and supplies only those facts to the model. Commentary failures are non-fatal and never block the live score pipeline. Numeric claims outside the retrieved snapshot are not supported by the system.

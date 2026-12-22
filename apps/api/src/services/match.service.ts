@@ -5,6 +5,7 @@ import { logger } from "../lib/logger.js";
 import { BallModel } from "../models/ball.model.js";
 import { MatchModel } from "../models/match.model.js";
 import { calculateDelivery, calculateRunRate } from "../cricket/scoring.js";
+import { scheduleBallCommentary } from "./gemini-match-intelligence.service.js";
 import { scorePredictionsForOver } from "./prediction.service.js";
 
 export async function ensureDemoMatch(): Promise<void> {
@@ -57,7 +58,6 @@ export async function ensureDemoMatch(): Promise<void> {
     }
   );
 
-  // Earlier delivery documents predate the cycle field. They belong to the first demo cycle.
   await BallModel.updateMany(
     { matchId: "demo", cycle: { $exists: false } },
     { $set: { cycle: 0 } }
@@ -73,7 +73,6 @@ export async function recordDelivery(matchId: string, input: DeliveryInput): Pro
   let eventInnings = input.innings;
 
   try {
-    // Sequence allocation, over locking, score calculation and ball insert share one transaction.
     await session.withTransaction(async () => {
       const match = await MatchModel.findById(matchId).session(session);
       if (!match) {
@@ -143,10 +142,10 @@ export async function recordDelivery(matchId: string, input: DeliveryInput): Pro
         match.score.wickets >= 10 ||
         match.score.legalBalls >= 120;
 
-      // Validate the event before commit so persistence and realtime contracts cannot diverge.
       createdBall = ballEventSchema.parse({
         type: "ball",
         matchId: persistedBall.matchId,
+        cycle: persistedBall.cycle,
         seq: persistedBall.seq,
         innings: persistedBall.innings,
         overIndex: persistedBall.overIndex,
@@ -168,7 +167,9 @@ export async function recordDelivery(matchId: string, input: DeliveryInput): Pro
       throw new Error("The delivery transaction completed without producing an event.");
     }
 
-    // Schedule points calculation after commit so it cannot delay the live fan-out path.
+    // Both optional AI work and points calculation run after the committed ball.
+    scheduleBallCommentary(createdBall);
+
     if (shouldScoreOver) {
       const scoringContext = {
         matchId,

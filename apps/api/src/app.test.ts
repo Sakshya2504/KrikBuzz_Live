@@ -46,6 +46,14 @@ describe("API foundation and request guards", () => {
     assert.equal(response.body.error.code, "AUTHENTICATION_REQUIRED");
   });
 
+  it("requires authentication before accepting Ask the Match questions", async () => {
+    const response = await request(app).post("/api/matches/demo/ask").send({
+      question: "What happened in the last over?"
+    });
+    assert.equal(response.status, 401);
+    assert.equal(response.body.error.code, "AUTHENTICATION_REQUIRED");
+  });
+
   it("does not grant CORS access to untrusted browser origins", async () => {
     const response = await request(app)
       .get("/api/health")
