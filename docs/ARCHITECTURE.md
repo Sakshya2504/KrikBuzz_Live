@@ -12,6 +12,14 @@ KrikBuzz Live is a TypeScript monorepo. The React/Vite web client is a presentat
 - **Redis:** provides a command connection for counters and event publishing, plus a dedicated subscriber connection for cross-process event delivery.
 - **Gemini:** moderates fan chat and generates selective commentary and match Q&A. API credentials remain server-side.
 
+## External cricket provider boundary
+
+The API reads CricketData's `currentMatches` endpoint server-side and caches the response for the configured TTL. Provider credentials never enter the browser bundle. A normalized provider fixture with exactly two teams is stored as a CricketData-sourced match record; the browser receives a provider snapshot timestamp, stale flag and quota metadata along with the match list.
+
+A provider snapshot and a delivery event are different data types. Snapshot revisions have their own `providerSnapshotSeq`; they must never be assigned a ball sequence number or expanded into artificial delivery records. Snapshot-based AI notes are labelled separately from delivery commentary. Real-match ball tracking and over predictions remain unavailable until a verified provider ball-by-ball response has been mapped to the shared delivery contract and imported idempotently.
+
+The dashboard prefers the real match centre when an active provider fixture is available and falls back to a clearly labelled simulator when it is not. A separate completed-real-results section is outside the Live/Demo mode switch, so completed fixtures returned by the provider remain visible in either mode. This feed is not a historical archive.
+
 ## Data model
 
 - **User:** normalized unique email, display name, bcrypt password hash and server-controlled fan/admin role.
