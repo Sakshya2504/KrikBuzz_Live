@@ -316,6 +316,10 @@ export default function App() {
   const liveExternalMatches = externalMatches.filter(
     (item) => item.internalMatchId && externalMatchState(item) === "LIVE"
   );
+  // Keep provider-confirmed completed results visible regardless of Demo/Live mode.
+  const completedExternalMatches = externalMatches.filter(
+    (item) => externalMatchState(item) === "COMPLETED"
+  );
   const hasLiveExternalMatches = !externalFeedError && liveExternalMatches.length > 0;
   const showLiveMode = experienceMode === "auto" && hasLiveExternalMatches;
   const showDemoMode = experienceMode === "demo" || (!externalFeedLoading && !showLiveMode);
@@ -1413,6 +1417,49 @@ export default function App() {
           </section>
         )}
           </>
+        )}
+
+        {!externalFeedLoading && completedExternalMatches.length > 0 && (
+          <section className="external-feed-section completed-results-section" aria-labelledby="completed-results-title">
+            <div className="external-feed-heading">
+              <div>
+                <p className="section-label">REAL-WORLD CRICKET · FINAL RESULTS</p>
+                <h2 id="completed-results-title">Recent completed real matches</h2>
+                <p className="external-feed-subtitle">
+                  Completed results from CricketData stay available whether you are exploring live cricket or the demo simulator.
+                </p>
+              </div>
+              <span className="external-feed-status feed-available">
+                <i /> {completedExternalMatches.length} COMPLETED
+              </span>
+            </div>
+            <div className="external-match-list completed-match-list" aria-label="Recent completed real cricket matches">
+              {completedExternalMatches.map((item) => (
+                <article className="external-match-option completed-match-card" key={item.id}>
+                  <span className="external-state-tag state-completed">COMPLETED</span>
+                  <strong>{item.name}</strong>
+                  <span className="external-match-meta">
+                    {item.matchType?.toUpperCase() ?? "CRICKET"} · {item.teams.join(" vs ") || "Teams not supplied"}
+                  </span>
+                  <span className="external-match-scoreline">
+                    {item.score.length > 0
+                      ? item.score.map((score) =>
+                          (score.inning ? score.inning + ": " : "") + externalScoreLabel(score) +
+                          (score.overs ? " (" + score.overs + " ov)" : "")
+                        ).join("  ·  ")
+                      : "Final score not supplied"}
+                  </span>
+                  <span className="external-match-capability">
+                    {item.status ?? "Match completed"}{item.venue ? " · " + item.venue : ""}
+                    {item.date ? " · " + item.date : ""}
+                  </span>
+                </article>
+              ))}
+            </div>
+            <p className="external-provider-note">
+              Source: CricketData.org · This section shows completed matches included in the provider's current feed.
+            </p>
+          </section>
         )}
 
         {notice && (
