@@ -34,15 +34,17 @@ For that reason, Fantasy access is opt-in and disabled by default:
 ```env
 CRICKET_FANTASY_API_ENABLED=false
 CRICKET_FANTASY_API_ACKNOWLEDGED=false
+CRICKET_FANTASY_BALLS_ENDPOINT=
 ```
 
-The application includes one admin-only, manually invoked schema-inspection route:
+The application includes two admin-only, manually invoked schema-inspection routes:
 
-`POST /api/cricket/:providerMatchId/fantasy-scorecard/inspect`
+- `POST /api/cricket/:providerMatchId/fantasy-scorecard/inspect` calls the documented `match_scorecard` endpoint once.
+- `POST /api/cricket/:providerMatchId/fantasy-balls/inspect` calls the endpoint slug configured in `CRICKET_FANTASY_BALLS_ENDPOINT`.
 
-It calls the documented `match_scorecard` endpoint once and returns a bounded response-shape summary (field paths and sample types/values), not the raw payload or API key. It is not polled automatically. It is blocked unless both Fantasy environment flags are explicitly enabled, and only works when the provider marks the match `fantasyEnabled=true`.
+Both return a bounded response-shape summary (field paths and sample types/values), not the raw payload or API key. Neither route is polled automatically. Both are blocked unless the Fantasy API flags are explicitly enabled, the match is marked `fantasyEnabled=true`, and the ball-by-ball route additionally requires an endpoint slug from the authenticated provider documentation.
 
-Do not enable this on a Lifetime Free key unless you knowingly accept the documented 10-credit usage penalty. Check the provider member area and plan before making the inspection call. The exact ball-by-ball endpoint and response schema must be confirmed in the authenticated provider documentation; a scorecard response alone must not be assumed to contain per-delivery events.
+Do not enable this on a Lifetime Free key unless you knowingly accept the documented 10-credit usage penalty. Check the provider member area and plan before making the inspection call. The exact ball-by-ball endpoint slug and response schema must be confirmed in the authenticated provider documentation; a scorecard response alone must not be assumed to contain per-delivery events. Once found, set only the endpoint slug in `CRICKET_FANTASY_BALLS_ENDPOINT`, restart the API, then make one manually approved request to the inspector route.
 
 ## Completing the provider adapter
 
