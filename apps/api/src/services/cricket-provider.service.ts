@@ -6,29 +6,29 @@ import { logger } from "../lib/logger.js";
 const providerScoreSchema = z.object({
   r: z.coerce.number().int().min(0).optional(),
   w: z.coerce.number().int().min(0).max(10).optional(),
-  o: z.union([z.number(), z.string()]).optional(),
-  inning: z.string().optional()
+  o: z.union([z.number(), z.string()]).nullish(),
+  inning: z.string().nullish()
 }).passthrough();
 
 const providerTeamInfoSchema = z.object({
-  name: z.string().optional(),
-  shortname: z.string().optional(),
-  img: z.string().optional()
+  name: z.string().nullish(),
+  shortname: z.string().nullish(),
+  img: z.string().nullish()
 }).passthrough();
 
 const providerMatchSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
-  matchType: z.string().optional(),
-  status: z.string().optional(),
-  venue: z.string().optional(),
-  date: z.string().optional(),
-  dateTimeGMT: z.string().optional(),
-  teams: z.array(z.string()).optional(),
-  teamInfo: z.array(providerTeamInfoSchema).optional(),
-  score: z.array(providerScoreSchema).optional(),
-  matchStarted: z.boolean().optional(),
-  matchEnded: z.boolean().optional()
+  matchType: z.string().nullish(),
+  status: z.string().nullish(),
+  venue: z.string().nullish(),
+  date: z.string().nullish(),
+  dateTimeGMT: z.string().nullish(),
+  teams: z.array(z.string()).nullish(),
+  teamInfo: z.array(providerTeamInfoSchema).nullish(),
+  score: z.array(providerScoreSchema).nullish(),
+  matchStarted: z.boolean().nullish(),
+  matchEnded: z.boolean().nullish()
 }).passthrough();
 
 const providerResponseSchema = z.object({
@@ -37,7 +37,7 @@ const providerResponseSchema = z.object({
   info: z.object({
     hitsToday: z.coerce.number().int().min(0).optional(),
     hitsLimit: z.coerce.number().int().min(0).optional()
-  }).passthrough().optional()
+  }).passthrough().nullish()
 }).passthrough();
 
 export interface LiveCricketMatch {
@@ -73,7 +73,7 @@ export interface LiveCricketSnapshot {
 let cache: ProviderCache | undefined;
 let refreshPromise: Promise<ProviderCache> | undefined;
 
-function clean(value: string | undefined): string | null {
+function clean(value: string | null | undefined): string | null {
   const trimmed = value?.trim();
   return trimmed ? trimmed : null;
 }
@@ -98,7 +98,7 @@ function normalizeMatch(match: z.infer<typeof providerMatchSchema>): LiveCricket
     score: (match.score ?? []).map((item) => ({
       runs: item.r ?? null,
       wickets: item.w ?? null,
-      overs: item.o === undefined ? null : String(item.o),
+      overs: item.o == null ? null : String(item.o),
       inning: clean(item.inning)
     })),
     matchStarted: match.matchStarted ?? null,
@@ -107,15 +107,20 @@ function normalizeMatch(match: z.infer<typeof providerMatchSchema>): LiveCricket
 }
 
 async function fetchProviderMatches(): Promise<ProviderCache> {
-  const url = new URL("currentMatches", env.CRICKET_API_BASE_URL.endsWith("/")
+  const baseUrl = env.CRICKET_API_BASE_URL.endsWith("/")
     ? env.CRICKET_API_BASE_URL
-    : env.CRICKET_API_BASE_URL + "/");
+    : env.CRICKET_API_BASE_URL + "/";
+  const url = new URL("currentMatches", baseUrl);
   url.searchParams.set("apikey", env.CRICKET_API_KEY);
   url.searchParams.set("offset", "0");
 
   let response: Response;
   try {
-    response = await fetch(url, { method: "GET", headers: { Accept: "application/json" }, signal: AbortSignal.timeout(10_000) });
+    response = await fetch(url, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(10_000)
+    });
   } catch {
     logger.warn("CricketData provider request failed before receiving a response");
     throw new AppError(502, "CRICKET_PROVIDER_UNAVAILABLE", "The live cricket provider could not be reached.");
@@ -162,7 +167,8 @@ function toSnapshot(entry: ProviderCache, stale: boolean): LiveCricketSnapshot {
 
 /**
  * Uses a process-local cache so browser clients never call the third-party API directly.
- * The default 15-minute TTL is intentionally conservative for the free 100-hit/day plan.
+ * The default 20-minute TTL targets at most 72 requests/day on one continuously running API
+ * process, leaving a small buffer within the lifetime-free plan's 100-hit daily allowance.
  */
 export async function getLiveCricketSnapshot(): Promise<LiveCricketSnapshot> {
   if (!env.CRICKET_API_ENABLED) {
