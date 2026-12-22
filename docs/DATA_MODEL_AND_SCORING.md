@@ -8,22 +8,24 @@ The user collection stores a normalized unique email, display name, bcrypt passw
 
 ## Match
 
-A match has a stable string identifier. The demo match uses \`demo\`. Its document contains:
+A match has a stable string identifier. The demo match uses `demo`; provider-backed records use an id prefixed by `cd_`. The document contains:
 
-- Match title, format, status and teams.
+- Match title, format, status, teams, source (`demo` or `cricketdata`) and provider match identifier when applicable.
 - Active innings and batting team index.
-- Demo \`cycle\`, incremented when the repeated two-innings demo starts a new cycle.
+- Demo `cycle`, incremented when the repeated two-innings demo starts a new cycle.
 - Current score: runs, wickets, legal balls, extras and run rate.
-- \`nextBallSeq\` and \`latestSeq\`, which allocate and expose the match-wide sequence.
-- \`startedOverIndex\`, used to determine whether a prediction over has begun.
-- \`predictionLockVersion\`, used to serialize prediction lock decisions against delivery transactions.
+- `nextBallSeq` and `latestSeq`, which allocate and expose the match-wide delivery sequence.
+- `providerSnapshotSeq` and `providerUpdatedAt`, which track provider score-snapshot revisions independently of delivery sequence numbers.
+- `providerFantasyEnabled` and `hasBallByBall`, which record provider availability metadata and whether verified deliveries have been imported.
+- `startedOverIndex`, used to determine whether a prediction over has begun.
+- `predictionLockVersion`, used to serialize prediction lock decisions against delivery transactions.
 - Start and update timestamps.
 
-The match document is the per-match serialization point. A delivery transaction reads and updates this document and inserts the matching ball record in the same MongoDB transaction.
+The match document is the per-match serialization point. A demo delivery transaction reads and updates this document and inserts the matching ball record in the same MongoDB transaction. Provider snapshots update the score view without allocating delivery sequence numbers.
 
 ## Ball
 
-Ball documents are immutable delivery records. A unique compound index on \`matchId\` and \`seq\` protects the match-wide order. Each record also includes the demo cycle, innings, zero-based over index, legal ball number, batter, non-striker, bowler, batter runs, extras, total runs, delivery legality, wicket information and occurrence time.
+Ball documents are immutable delivery records. A unique compound index on \`matchId\` and \`seq\` protects the match-wide order. Each record also includes the demo cycle, innings, zero-based over index, legal ball number, batter, non-striker, bowler, batter runs, extras, total runs, delivery legality, wicket information and occurrence time. Imported provider deliveries additionally store a stable provider event key protected by a unique per-match index.
 
 A ball event is validated against the shared Zod contract before the database transaction commits. The API exposes the same stable public shape without leaking Mongoose document metadata.
 
@@ -55,7 +57,7 @@ A chat record stores match id, author user id, display name, bounded text, moder
 
 ## Match insight
 
-A match insight stores AI commentary text, match id, type, source delivery sequence, innings and generation timestamp. A unique index on match id, insight kind and source sequence avoids duplicate commentary records for one trigger event. The commentary feed reads persisted entries, so it can be recovered after a browser reconnect.
+A match insight stores AI commentary text, match id, kind, source kind (`delivery` or `snapshot`), source sequence, innings and generation timestamp. Delivery commentary is linked to a stored delivery sequence. Snapshot-based provider notes use a separate internal sequence namespace and are mapped back to the provider snapshot revision in the API response. A unique index on match id, insight kind, source kind and source sequence avoids duplicate commentary records for one trigger event. The commentary feed reads persisted entries, so it can be recovered after a browser reconnect.
 
 ## Simulator lease
 
