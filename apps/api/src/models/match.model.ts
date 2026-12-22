@@ -28,6 +28,8 @@ const matchSchema = new Schema(
     source: { type: String, enum: ["demo", "cricketdata"], default: "demo", index: true },
     providerMatchId: { type: String, default: null },
     providerUpdatedAt: { type: Date, default: null },
+    providerFantasyEnabled: { type: Boolean, default: false },
+    providerSnapshotSeq: { type: Number, required: true, min: 0, default: 0 },
     hasBallByBall: { type: Boolean, default: false },
     teams: { type: [teamSchema], required: true, validate: (value: unknown[]) => value.length === 2 },
     innings: { type: Number, required: true, min: 1, max: 4, default: 1 },
