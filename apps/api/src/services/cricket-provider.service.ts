@@ -298,8 +298,8 @@ async function persistProviderMatches(matches: LiveCricketMatch[], fetchedAt: Da
       internalMatchId,
       featureSupport: {
         ...providerMatch.featureSupport,
-        verifiedBallByBall: false,
-        overPredictions: false
+        verifiedBallByBall: existing?.hasBallByBall ?? false,
+        overPredictions: (existing?.hasBallByBall ?? false) && statusFromProvider(providerMatch) === "live"
       }
     });
   }
