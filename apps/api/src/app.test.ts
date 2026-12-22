@@ -40,6 +40,12 @@ describe("API foundation and request guards", () => {
     assert.equal(response.body.error.code, "AUTHENTICATION_REQUIRED");
   });
 
+  it("does not grant fan access to the admin simulator endpoint", async () => {
+    const response = await request(app).post("/api/matches/demo/simulate");
+    assert.equal(response.status, 401);
+    assert.equal(response.body.error.code, "AUTHENTICATION_REQUIRED");
+  });
+
   it("does not grant CORS access to untrusted browser origins", async () => {
     const response = await request(app)
       .get("/api/health")

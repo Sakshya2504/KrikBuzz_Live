@@ -8,31 +8,41 @@ KrikBuzz Live is a TypeScript monorepo. The web application is a presentation cl
 
 - User: normalized unique email, bcrypt password hash and server-assigned fan or admin role.
 - Match: stable string identifier, teams, innings state, current scoreboard and sequence allocation counter.
-- Ball: immutable delivery record with a match-scoped sequence number, player names, batter runs, extras, wicket and event timestamp.
+- Ball: immutable delivery record with a match-scoped sequence number, innings cycle, player names, batter runs, extras, wicket and event timestamp.
+- Prediction: one user prediction per match cycle, innings and over, with result bucket and awarded points.
+- Chat message: authenticated author, bounded message text and moderation provider metadata.
+- Simulator lease: the API instance currently permitted to advance the demo match.
 
-A unique compound index on match identifier and sequence prevents duplicate sequence assignments. The match row is updated in the same MongoDB transaction as the ball insert. Local development uses a single-node replica set so transaction semantics match production MongoDB deployments.
-
-## Request path
+## Request and event path
 
 1. A client calls the API over HTTPS.
 2. The API authenticates the caller and validates the request against a shared contract.
 3. A domain service performs the state transition and persists it.
-4. After the database commit, an event is published to the realtime layer.
-5. The WebSocket hub sends the event to authorized subscribers.
-6. A reconnecting client requests every event after its last acknowledged sequence number.
-7. AI commentary is generated asynchronously from a bounded, structured ball payload. AI output never delays scoring or event delivery.
+4. After the database commit, a typed event is published to the realtime layer.
+5. The WebSocket hub sends the event to authorized match subscribers.
+6. A reconnecting client supplies its last sequence number. The hub registers the socket, reads a database watermark, replays stored events through that watermark, then drains events buffered while replay was running before entering live mode.
+7. If publishers arrive out of order, each peer uses its last sequence and retrieves missing committed events from MongoDB before sending a later event.
+8. AI work never delays score persistence or live ball fan-out.
 
 ## Event ordering
 
-Each match has a monotonically increasing sequence number. Sequence allocation and ball persistence happen in one MongoDB transaction. Clients apply events in sequence order and detect gaps. Replay reads from durable storage before switching the socket to live delivery, with a buffering or watermark strategy to avoid a race between replay and new deliveries.
+Each match has a monotonically increasing sequence number. Sequence allocation and ball persistence happen in one MongoDB transaction. Clients apply events in sequence order and detect gaps. Replay uses the durable ball collection and a bounded buffer to avoid the replay to live race. Replay reads storage in bounded batches so a long-running demo does not create an unbounded database response.
 
 ## Cricket scoring
 
-Only a delivery without wides or no-balls advances the legal-ball count. Byes and leg-byes are legal deliveries. Team runs include batter runs plus all recorded extras. Run rate uses legal balls, not the number of delivery records. The scoring service owns these calculations and the browser cannot submit a score total.
+Only a delivery without wides or no-balls advances the legal-ball count. Byes and leg-byes are legal deliveries. Team runs include batter runs plus recorded extras. Run rate uses legal balls, not the number of delivery records. Predictions target the next unstarted over. The public prediction API uses cricket's one-based over numbering, while stored ball over indexes remain zero-based.
+
+## Predictions and leaderboard
+
+The server accepts only the active innings and next over that has not started. A unique compound index prevents multiple predictions by one user for the same over and cycle. At over completion, stored ball totals determine the actual bucket. Exact buckets award 10 points, adjacent buckets award 3 and other buckets award 0. The leaderboard aggregates persisted prediction points and is pushed to connected match fans after an over is scored.
+
+## Chat moderation
+
+Chat messages are authenticated, length-limited and throttled per user and match. Gemini classifies the message as untrusted text and returns a schema-checked moderation result. Provider failure or malformed output blocks the write, preventing unmoderated content from entering public chat history.
 
 ## Scale path
 
-A single API instance is the first milestone. Multiple instances will use Redis pub/sub for fan-out while MongoDB remains authoritative. Sticky sessions are not a substitute for shared event distribution. Backpressure, connection limits, heartbeat timeouts and slow-consumer handling are required before claiming large-scale capacity.
+A single API instance is the first milestone. The demo simulator uses a MongoDB lease so multiple API instances do not all generate deliveries. WebSocket peer sets and chat rate limits remain process-local in this segment. Redis pub/sub and a shared rate-limit store are required before claiming consistent fan-out across multiple instances. Backpressure, connection limits, heartbeats and slow-consumer handling are bounded at the individual instance layer.
 
 ## AI boundary
 

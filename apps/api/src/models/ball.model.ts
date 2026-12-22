@@ -23,8 +23,9 @@ const wicketSchema = new Schema(
 const ballSchema = new Schema(
   {
     matchId: { type: String, required: true },
+    cycle: { type: Number, required: true, min: 0, default: 0 },
     seq: { type: Number, required: true, min: 1 },
-    innings: { type: Number, required: true, min: 1, max: 4 },
+    innings: { type: Number, required: true, min: 1, max: 2 },
     overIndex: { type: Number, required: true, min: 0 },
     legalBallNumber: { type: Number, required: true, min: 1, max: 6 },
     batter: { type: String, required: true, trim: true, maxlength: 80 },
@@ -38,15 +39,12 @@ const ballSchema = new Schema(
     wicket: { type: wicketSchema, default: null },
     occurredAt: { type: Date, required: true, default: Date.now }
   },
-  {
-    timestamps: true,
-    versionKey: false
-  }
+  { timestamps: true, versionKey: false }
 );
 
 // A unique key prevents duplicate sequence numbers for one match.
 ballSchema.index({ matchId: 1, seq: 1 }, { unique: true });
-ballSchema.index({ matchId: 1, innings: 1, overIndex: 1, seq: 1 });
+ballSchema.index({ matchId: 1, cycle: 1, innings: 1, overIndex: 1, seq: 1 });
 
 export type BallRecord = InferSchemaType<typeof ballSchema>;
 export const BallModel = model("Ball", ballSchema);

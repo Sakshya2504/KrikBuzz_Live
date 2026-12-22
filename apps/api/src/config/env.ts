@@ -10,10 +10,11 @@ const environmentSchema = z
     MONGO_URI: z.string().min(1).default("mongodb://127.0.0.1:27017/krikbuzz?replicaSet=rs0"),
     JWT_SECRET: z.string().min(32).default("development-only-secret-change-before-deploy-2026"),
     ADMIN_EMAIL: z.string().email().or(z.literal("")).default(""),
-    ADMIN_PASSWORD: z.string().min(12).max(72).or(z.literal("")).default("")
+    ADMIN_PASSWORD: z.string().min(12).max(72).or(z.literal("")).default(""),
+    GEMINI_API_KEY: z.string().default(""),
+    GEMINI_MODEL: z.string().trim().default("")
   })
   .superRefine((values, context) => {
-    // Bootstrap credentials must be supplied together, never as a partial setup.
     if (Boolean(values.ADMIN_EMAIL) !== Boolean(values.ADMIN_PASSWORD)) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
@@ -38,13 +39,20 @@ const environmentSchema = z
           message: "Production MongoDB connections must use TLS."
         });
       }
+
+      if (!values.GEMINI_API_KEY || !values.GEMINI_MODEL) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["GEMINI_API_KEY"],
+          message: "Gemini credentials are required for production chat moderation."
+        });
+      }
     }
   });
 
 const parsedEnvironment = environmentSchema.safeParse(process.env);
 
 if (!parsedEnvironment.success) {
-  // Print field names and validation messages only. Environment values may contain secrets.
   console.error("Invalid environment configuration:", parsedEnvironment.error.flatten().fieldErrors);
   throw new Error("The API environment configuration is invalid.");
 }

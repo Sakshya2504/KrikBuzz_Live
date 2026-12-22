@@ -2,7 +2,10 @@ import mongoose from "mongoose";
 import { env } from "../config/env.js";
 import { logger } from "../lib/logger.js";
 import { BallModel } from "../models/ball.model.js";
+import { ChatMessageModel } from "../models/chat-message.model.js";
 import { MatchModel } from "../models/match.model.js";
+import { PredictionModel } from "../models/prediction.model.js";
+import { SimulatorLeaseModel } from "../models/simulator-lease.model.js";
 import { UserModel } from "../models/user.model.js";
 
 export async function connectDatabase(): Promise<void> {
@@ -15,11 +18,14 @@ export async function connectDatabase(): Promise<void> {
     autoIndex: false
   });
 
-  // Create declared indexes explicitly, including the unique sequence and email indexes.
+  // Explicit index creation makes uniqueness and realtime query plans predictable.
   await Promise.all([
     UserModel.createIndexes(),
     MatchModel.createIndexes(),
-    BallModel.createIndexes()
+    BallModel.createIndexes(),
+    PredictionModel.createIndexes(),
+    ChatMessageModel.createIndexes(),
+    SimulatorLeaseModel.createIndexes()
   ]);
 
   logger.info("MongoDB connection and required indexes are ready");
