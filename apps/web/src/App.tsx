@@ -827,7 +827,7 @@ export default function App() {
               <p className="section-label">REAL-WORLD CRICKET · CRICKETDATA FEED</p>
               <h2 id="external-feed-title">Live match selector</h2>
               <p className="external-feed-subtitle">
-                Choose a match to view the provider's latest score snapshot. Fan predictions and ball-by-ball features remain on the demo arena below.
+                Choose a real match. Its chat, Ask the Match, leaderboard and AI score updates are connected below; ball tracking and over predictions remain on the demo until verified delivery data is available.
               </p>
             </div>
             <div className="external-feed-actions">
