@@ -45,7 +45,7 @@ The root package manifest pins Yarn through the \`packageManager\` field. Use Co
 ## Local setup
 
 1. Clone the repository and open its root directory.
-2. Copy \`.env.example\` to \`.env\`.
+2. Copy \`.env.example\` to \`.env\` once, only if \`.env\` does not already exist; preserve your existing local secrets.
 3. Keep the example JWT secret only for local development. Set \`GEMINI_API_KEY\` and \`GEMINI_MODEL\` to enable moderation, commentary and Ask the Match. To enable the real CricketData current-match snapshot feed, set \`CRICKET_API_ENABLED=true\` and add \`CRICKET_API_KEY\` to the API environment; never expose that key through a \`VITE_\` variable.
 4. Install packages with \`yarn install\`.
 5. Start MongoDB and Redis with \`docker compose up -d --wait\`.
