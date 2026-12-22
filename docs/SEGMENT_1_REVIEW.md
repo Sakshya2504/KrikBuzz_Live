@@ -40,3 +40,8 @@ The Segment 1 review was source-level. Automated installation, build, type-check
 ## Current repository status
 
 Segments 1–5 are now implemented in source and committed to \`main\`. This does not mean runtime validation is complete. See the root README and [Segment 5 review](SEGMENT_5_REVIEW.md) for the current outstanding validation list.
+
+
+## Local verification addendum - 2026-12-22
+
+The implementation was subsequently exercised in the local Windows development environment. Dependency installation and workspace type-check passed. The operator reported that the homepage, scoreboard, automatic demo-score progression, navigation and signup/login UI worked. Final API liveness and readiness checks both returned `{"status":"ok"}`. These are local checks after the later segments were integrated; they do not retroactively change the source-review-only status of the original Segment 1 checkpoint.
