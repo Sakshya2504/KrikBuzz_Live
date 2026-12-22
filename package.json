@@ -3,8 +3,13 @@
   "private": true,
   "version": "1.0.0",
   "packageManager": "yarn@4.6.0",
-  "engines": { "node": ">=22.0.0" },
-  "workspaces": ["apps/*", "packages/*"],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "dev": "yarn workspace @krikbuzz/contracts build && concurrently -k -n API,WEB -c cyan,magenta \"yarn workspace @krikbuzz/api dev\" \"yarn workspace @krikbuzz/web dev\"",
     "build": "yarn workspace @krikbuzz/contracts build && yarn workspace @krikbuzz/api build && yarn workspace @krikbuzz/web build",

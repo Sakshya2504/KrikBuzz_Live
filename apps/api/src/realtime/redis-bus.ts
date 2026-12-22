@@ -33,7 +33,7 @@ const leaderboardEntrySchema = z.object({
   exactPredictions: z.number().int().min(0)
 }).strict();
 
-export const realtimeEventSchema = z.discriminatedUnion("type", [
+export const realtimeEventSchema = z.union([
   ballEventSchema,
   z.object({ type: z.literal("chat"), message: chatMessageSchema }).strict(),
   z.object({ type: z.literal("commentary"), commentary: commentarySchema }).strict(),

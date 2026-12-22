@@ -130,7 +130,7 @@ export function toBallEvent(ball: {
   extraRuns: number;
   totalRuns: number;
   isLegalDelivery: boolean;
-  wicket: {
+  wicket?: {
     kind: string;
     playerOut: string;
     countsAsWicket: boolean;
@@ -154,7 +154,7 @@ export function toBallEvent(ball: {
     extraRuns: ball.extraRuns,
     totalRuns: ball.totalRuns,
     isLegalDelivery: ball.isLegalDelivery,
-    wicket: ball.wicket,
+    wicket: ball.wicket ?? null,
     occurredAt: ball.occurredAt.toISOString()
   });
 }

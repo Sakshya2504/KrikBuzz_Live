@@ -1,8 +1,8 @@
-import { createClient } from "redis";
+import { createClient, type RedisClientType } from "redis";
 import { env } from "../config/env.js";
 import { logger } from "../lib/logger.js";
 
-type RedisClient = ReturnType<typeof createClient>;
+type RedisClient = RedisClientType<{}, {}, {}, 3, {}>;
 
 let commandClient: RedisClient | undefined;
 let subscriberClient: RedisClient | undefined;
