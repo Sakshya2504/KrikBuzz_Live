@@ -29,6 +29,7 @@ interface MatchContext {
   matchId: string;
   source: "demo" | "cricketdata";
   ballByBallAvailable: boolean;
+  providerSnapshotSeq: number;
   title: string;
   format: string;
   status: string;
@@ -93,6 +94,7 @@ async function getMatchContext(matchId: string): Promise<MatchContext> {
     matchId: match._id,
     source: match.source === "cricketdata" ? "cricketdata" : "demo",
     ballByBallAvailable: match.source === "cricketdata" ? match.hasBallByBall : true,
+    providerSnapshotSeq: match.source === "cricketdata" ? (match.providerSnapshotSeq ?? 0) : 0,
     title: match.title,
     format: match.format,
     status: match.status,
@@ -332,5 +334,8 @@ export async function askMatchQuestion(
     520
   );
 
-  return { answer: result.answer, asOfSeq: context.latestSeq };
+  return {
+    answer: result.answer,
+    asOfSeq: context.source === "cricketdata" ? context.providerSnapshotSeq : context.latestSeq
+  };
 }
