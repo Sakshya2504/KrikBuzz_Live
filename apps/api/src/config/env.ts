@@ -17,7 +17,9 @@ const environmentSchema = z
     CRICKET_API_ENABLED: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
     CRICKET_API_KEY: z.string().trim().default(""),
     CRICKET_API_BASE_URL: z.string().url().default("https://api.cricapi.com/v1"),
-    CRICKET_API_CACHE_TTL_MS: z.coerce.number().int().min(60_000).max(86_400_000).default(1_200_000)
+    CRICKET_API_CACHE_TTL_MS: z.coerce.number().int().min(60_000).max(86_400_000).default(1_200_000),
+    CRICKET_FANTASY_API_ENABLED: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
+    CRICKET_FANTASY_API_ACKNOWLEDGED: z.enum(["true", "false"]).default("false").transform((value) => value === "true")
   })
   .superRefine((values, context) => {
     if (Boolean(values.ADMIN_EMAIL) !== Boolean(values.ADMIN_PASSWORD)) {
@@ -33,6 +35,22 @@ const environmentSchema = z
         code: z.ZodIssueCode.custom,
         path: ["CRICKET_API_KEY"],
         message: "CRICKET_API_KEY is required when CRICKET_API_ENABLED=true."
+      });
+    }
+
+    if (values.CRICKET_FANTASY_API_ENABLED && !values.CRICKET_FANTASY_API_ACKNOWLEDGED) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["CRICKET_FANTASY_API_ACKNOWLEDGED"],
+        message: "Explicit acknowledgement of Fantasy API billing is required before enabling paid ball-by-ball calls."
+      });
+    }
+
+    if (values.CRICKET_FANTASY_API_ENABLED && !values.CRICKET_API_KEY) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["CRICKET_API_KEY"],
+        message: "CRICKET_API_KEY is required when CRICKET_FANTASY_API_ENABLED=true."
       });
     }
 
