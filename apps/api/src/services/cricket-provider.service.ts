@@ -380,6 +380,138 @@ function toSnapshot(entry: ProviderCache, stale: boolean): LiveCricketSnapshot {
  * The default 20-minute TTL targets at most 72 requests/day on one continuously running API
  * process, leaving a small buffer within the lifetime-free plan's 100-hit daily allowance.
  */
+
+
+function summarizeProviderShape(value: unknown, path: string, depth: number, budget: { remaining: number }): unknown {
+  if (budget.remaining <= 0) return { path, type: "truncated" };
+  budget.remaining -= 1;
+
+  if (value === null) return { path, type: "null" };
+  if (Array.isArray(value)) {
+    const first = value[0];
+    return {
+      path,
+      type: "array",
+      length: value.length,
+      sample: first === undefined
+        ? null
+        : summarizeProviderShape(first, path + "[0]", depth + 1, budget)
+    };
+  }
+
+  if (typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>).slice(0, 40);
+    return {
+      path,
+      type: "object",
+      keys: entries.map(([key]) => key),
+      children: depth >= 5
+        ? []
+        : entries.slice(0, 20).map(([key, child]) =>
+            summarizeProviderShape(child, path + "." + key, depth + 1, budget)
+          )
+    };
+  }
+
+  if (typeof value === "string") {
+    return { path, type: "string", sample: value.slice(0, 100) };
+  }
+  if (typeof value === "number" || typeof value === "boolean") {
+    return { path, type: typeof value, sample: value };
+  }
+  return { path, type: typeof value };
+}
+
+/**
+ * Performs one manually requested Fantasy scorecard read and returns only its
+ * response shape, not the raw payload or API key. This is a schema discovery
+ * step before any delivery ingestion is enabled.
+ */
+export async function inspectFantasyScorecard(providerMatchId: string): Promise<{
+  providerMatchId: string;
+  endpoint: "match_scorecard";
+  inspectedAt: string;
+  quota: { hitsToday: number | null; hitsLimit: number | null; credits: number | null };
+  responseShape: unknown;
+}> {
+  if (!env.CRICKET_FANTASY_API_ENABLED || !env.CRICKET_FANTASY_API_ACKNOWLEDGED) {
+    throw new AppError(
+      503,
+      "FANTASY_API_DISABLED",
+      "Fantasy API access is disabled. Enable it only after reviewing the provider's paid-plan and credit rules."
+    );
+  }
+
+  const match = await MatchModel.findOne({ providerMatchId })
+    .select("providerFantasyEnabled")
+    .lean();
+  if (!match) {
+    throw new AppError(404, "EXTERNAL_MATCH_NOT_FOUND", "The external match was not found in the current provider feed.");
+  }
+  if (!match.providerFantasyEnabled) {
+    throw new AppError(409, "FANTASY_DATA_UNAVAILABLE", "The provider does not mark Fantasy data as available for this match.");
+  }
+
+  const baseUrl = env.CRICKET_API_BASE_URL.endsWith("/")
+    ? env.CRICKET_API_BASE_URL
+    : env.CRICKET_API_BASE_URL + "/";
+  const url = new URL("match_scorecard", baseUrl);
+  url.searchParams.set("apikey", env.CRICKET_API_KEY);
+  url.searchParams.set("offset", "0");
+  url.searchParams.set("id", providerMatchId);
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(15_000)
+    });
+  } catch {
+    logger.warn({ providerMatchId }, "CricketData Fantasy scorecard request failed before a response");
+    throw new AppError(502, "FANTASY_PROVIDER_UNAVAILABLE", "The detailed scorecard provider could not be reached.");
+  }
+
+  if (!response.ok) {
+    logger.warn({ providerMatchId, statusCode: response.status }, "CricketData Fantasy scorecard returned an HTTP error");
+    throw new AppError(502, "FANTASY_PROVIDER_UNAVAILABLE", "The detailed scorecard provider returned an unsuccessful response.");
+  }
+
+  let raw: unknown;
+  try {
+    raw = await response.json();
+  } catch {
+    throw new AppError(502, "FANTASY_PROVIDER_INVALID_RESPONSE", "The detailed scorecard provider returned invalid JSON.");
+  }
+
+  if (typeof raw !== "object" || raw === null || !("status" in raw)) {
+    throw new AppError(502, "FANTASY_PROVIDER_INVALID_RESPONSE", "The detailed scorecard response is missing its status.");
+  }
+
+  const payload = raw as {
+    status?: unknown;
+    data?: unknown;
+    info?: { hitsToday?: unknown; hitsLimit?: unknown; credits?: unknown };
+  };
+  if (typeof payload.status !== "string" || payload.status.toLowerCase() !== "success" || payload.data === undefined) {
+    logger.warn({ providerMatchId }, "CricketData Fantasy scorecard did not return a successful data payload");
+    throw new AppError(502, "FANTASY_PROVIDER_INVALID_RESPONSE", "The provider did not return a usable scorecard.");
+  }
+
+  const budget = { remaining: 160 };
+  return {
+    providerMatchId,
+    endpoint: "match_scorecard",
+    inspectedAt: new Date().toISOString(),
+    quota: {
+      hitsToday: typeof payload.info?.hitsToday === "number" ? payload.info.hitsToday : null,
+      hitsLimit: typeof payload.info?.hitsLimit === "number" ? payload.info.hitsLimit : null,
+      credits: typeof payload.info?.credits === "number" ? payload.info.credits : null
+    },
+    responseShape: summarizeProviderShape(payload.data, "data", 0, budget)
+  };
+}
+
 export async function getLiveCricketSnapshot(): Promise<LiveCricketSnapshot> {
   if (!env.CRICKET_API_ENABLED) {
     throw new AppError(503, "CRICKET_PROVIDER_DISABLED", "The external live cricket feed is disabled.");
