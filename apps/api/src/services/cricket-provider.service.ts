@@ -219,7 +219,7 @@ async function persistProviderMatches(matches: LiveCricketMatch[], fetchedAt: Da
     }));
 
     const existing = await MatchModel.findById(internalMatchId)
-      .select("latestSeq score innings battingTeamIndex status teams title")
+      .select("latestSeq providerSnapshotSeq hasBallByBall score innings battingTeamIndex status teams title")
       .lean();
 
     const changed = !existing ||
@@ -232,7 +232,10 @@ async function persistProviderMatches(matches: LiveCricketMatch[], fetchedAt: Da
       existing.title !== providerMatch.name ||
       existing.teams.some((team, index) => team.name !== teams[index]?.name);
 
-    const latestSeq = changed ? (existing?.latestSeq ?? 0) + 1 : (existing?.latestSeq ?? 0);
+    const providerSnapshotSeq = changed
+      ? (existing?.providerSnapshotSeq ?? 0) + 1
+      : (existing?.providerSnapshotSeq ?? 0);
+    const latestSeq = existing?.hasBallByBall ? (existing.latestSeq ?? 0) : 0;
 
     await MatchModel.updateOne(
       { _id: internalMatchId },
@@ -244,7 +247,9 @@ async function persistProviderMatches(matches: LiveCricketMatch[], fetchedAt: Da
           source: "cricketdata",
           providerMatchId: providerMatch.id,
           providerUpdatedAt: fetchedAt,
-          hasBallByBall: false,
+          providerFantasyEnabled: providerMatch.fantasyEnabled,
+          providerSnapshotSeq,
+          hasBallByBall: existing?.hasBallByBall ?? false,
           teams,
           innings: snapshot.innings,
           battingTeamIndex: snapshot.battingTeamIndex,
@@ -255,15 +260,17 @@ async function persistProviderMatches(matches: LiveCricketMatch[], fetchedAt: Da
             extras: 0,
             runRate: snapshot.runRate
           },
-          startedOverIndex: snapshot.startedOverIndex,
+          startedOverIndex: existing?.hasBallByBall ? (existing.startedOverIndex ?? snapshot.startedOverIndex) : snapshot.startedOverIndex,
           latestSeq,
+          nextBallSeq: latestSeq + 1,
           ...(snapshot.startedAt ? { startedAt: snapshot.startedAt } : {})
         },
         $setOnInsert: {
           _id: internalMatchId,
           cycle: 0,
           nextBallSeq: 1,
-          predictionLockVersion: 0
+          predictionLockVersion: 0,
+          providerSnapshotSeq: 0
         }
       },
       { upsert: true }
@@ -278,12 +285,12 @@ async function persistProviderMatches(matches: LiveCricketMatch[], fetchedAt: Da
       providerMatch.score.length > 0 &&
       ( !existing || crossedOver || addedWicket || changedInnings );
 
-    if (changed && shouldGenerateSnapshotNote && latestSeq > 0) {
-      void scheduleExternalSnapshotCommentary(internalMatchId, latestSeq).catch((error: unknown) => {
+    if (changed && shouldGenerateSnapshotNote && providerSnapshotSeq > 0) {
+      void scheduleExternalSnapshotCommentary(internalMatchId, providerSnapshotSeq).catch((error: unknown) => {
         logger.warn(
           {
             matchId: internalMatchId,
-            sourceSeq: latestSeq,
+            sourceSeq: providerSnapshotSeq,
             message: error instanceof Error ? error.message : "Unknown commentary scheduling error"
           },
           "External match snapshot commentary could not be scheduled"
