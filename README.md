@@ -1,99 +1,158 @@
 # KrikBuzz Live
 
-A mobile-first cricket match centre built with the MERN stack, real-time delivery streaming and Gemini-powered match intelligence.
+KrikBuzz Live is a mobile-first cricket match centre built with React, TypeScript, Express, MongoDB and Redis. It combines a live scoreboard, ball-by-ball delivery feed, fan predictions, moderated chat, a leaderboard and Gemini-powered match intelligence.
 
 ## Project status
 
-Development is organized into five reviewed segments.
+All five implementation segments are committed to the \`main\` branch. This is a source-completion status, not a claim that the project has passed runtime or production validation.
 
 | Segment | Scope | Status |
 | --- | --- | --- |
-| 1 | Monorepo, client shell, API foundation and security defaults | Implemented, runtime verification pending |
-| 2 | MongoDB persistence, authentication, roles, match reads and scoring engine | Implemented, runtime verification pending |
-| 3 | Live simulator, WebSocket replay, predictions, leaderboard and moderated chat | Implemented, runtime verification pending |
-| 4 | Premium live match UI, fan interactions, Gemini commentary and grounded Ask the Match | Implemented, runtime verification pending |
-| 5 | Redis fan-out, shared rate limits, load validation and operational hardening | Implemented, runtime verification pending |
+| 1 | Monorepo, client shell, API foundation and security defaults | Implemented |
+| 2 | MongoDB persistence, authentication, roles, match reads and scoring engine | Implemented |
+| 3 | Demo simulator, WebSocket replay, predictions, leaderboard and moderated chat | Implemented |
+| 4 | Responsive match centre, fan interactions and Gemini match intelligence | Implemented |
+| 5 | Redis pub/sub, shared rate limits, load-test tooling and operational documentation | Implemented |
+| Validation | Install, build, type-check, tests, Docker services, Gemini integration and load test | Pending execution |
 
 ## Technology
 
-- Web: React, TypeScript and Vite
-- API: Node.js, Express 5 and TypeScript
-- Data: MongoDB with Mongoose
-- Realtime: WebSockets with Redis pub/sub for cross-instance fan-out
-- AI: Google Gemini through server-side moderation, commentary and match Q&A
-- Contracts: shared Zod schemas for runtime validation
+- **Web:** React, TypeScript and Vite
+- **API:** Node.js, Express 5 and TypeScript
+- **Data:** MongoDB with Mongoose
+- **Realtime:** WebSockets with Redis pub/sub across API processes
+- **AI:** Google Gemini for chat moderation, selective live commentary and Ask the Match
+- **Contracts:** shared Zod schemas for request and event validation
+- **Package manager:** Yarn 4 workspaces
 
 ## Requirements
 
 - Node.js 22 or newer
 - Yarn 4 through Corepack
-- Docker with the Compose plugin
-- A Gemini API key and model enabled for your account
+- Docker Engine with the Docker Compose plugin
+- A Gemini API key and a model enabled for the Google AI project, when AI features are to be used
 
-## First-time setup
+The root package manifest pins Yarn through the \`packageManager\` field. Use Corepack to activate the declared package-manager version.
 
-1. Copy .env.example to .env.
-2. Replace the development JWT secret before using any shared environment.
-3. Add GEMINI_API_KEY and GEMINI_MODEL to the API environment. These enable chat moderation, live commentary and Ask the Match.
-4. Install dependencies with yarn install.
-5. Start the local MongoDB replica set and Redis service with docker compose up -d --wait.
-6. Start the API and web app with yarn dev.
+## Local setup
 
-The web app runs at http://localhost:5173. The API runs at http://localhost:4000. The WebSocket endpoint is ws://localhost:4000/ws?matchId=demo&since=0.
+1. Clone the repository and open its root directory.
+2. Copy \`.env.example\` to \`.env\`.
+3. Keep the example JWT secret only for local development. Set \`GEMINI_API_KEY\` and \`GEMINI_MODEL\` to enable moderation, commentary and Ask the Match.
+4. Install packages with \`yarn install\`.
+5. Start MongoDB and Redis with \`docker compose up -d --wait\`.
+6. Start both applications with \`yarn dev\`.
 
-The local database is unauthenticated but bound to loopback only. Do not expose it to a network. Use authenticated, TLS-enabled MongoDB in production.
+The local web app is served at \`http://localhost:5173\`. The API is served at \`http://localhost:4000\`. The default WebSocket URL is \`ws://localhost:4000/ws?matchId=demo&since=0\`.
+
+The Compose MongoDB and Redis ports are bound to loopback. The local services are for development and are not configured with production authentication or TLS. Do not expose them to a network.
 
 ## Useful commands
 
 | Command | Purpose |
 | --- | --- |
-| yarn dev | Start the API and web app |
-| yarn build | Build contracts, API and web app |
-| yarn typecheck | Type-check all workspaces |
-| yarn test | Run API, scoring, simulator, prediction, chat, Redis event validation and rate-limit tests |
-| yarn workspace @krikbuzz/api load:ws | Connect 50 WebSocket clients and measure live feed latency and sequence gaps |
-| yarn format | Format the repository |
-| yarn format:check | Check formatting without changing files |
+| \`yarn dev\` | Build shared contracts and start the API and web app |
+| \`yarn build\` | Build contracts, API and web app |
+| \`yarn typecheck\` | Type-check all workspaces |
+| \`yarn test\` | Run the API, scoring, simulator, prediction, chat, rate-limit and Redis event tests |
+| \`yarn format\` | Format repository files with Prettier |
+| \`yarn format:check\` | Check formatting without modifying files |
+| \`yarn workspace @krikbuzz/api load:ws\` | Run the default 50-client WebSocket feed check |
 
-## API contracts
+The WebSocket check runs for 30 seconds by default. It reports connected clients, event counts, sequence gaps, duplicates, client errors and the age of received ball events. It is an operator-run diagnostic, not a CI gate. See [Operations](docs/OPERATIONS.md) before running it.
 
-- GET /api/health returns exactly { "status": "ok" }.
-- GET /api/ready reports whether MongoDB is connected.
-- POST /api/auth/signup accepts { "email", "password", "name" }.
-- POST /api/auth/login accepts { "email", "password" }.
-- Both auth routes return { "token", "user" }. Public signup always creates a fan.
-- GET /api/auth/me requires a Bearer token and returns the current server-side user and role.
-- GET /api/matches returns persisted match summaries, current score and the next prediction window.
-- GET /api/matches/:id/balls?since=<seq> returns stored balls with seq > since, ordered ascending.
-- GET /api/matches/:id/commentary returns the latest persisted Gemini commentary entries.
-- POST /api/matches/:id/predictions requires a fan Bearer token and accepts { "innings", "over", "bucket" }. over is one-based, so 1 means the first over.
-- GET /api/matches/:id/leaderboard returns the match leaderboard.
-- GET /api/matches/:id/chat returns the latest fifty approved messages.
-- POST /api/matches/:id/chat requires a fan Bearer token and accepts { "text" }. Gemini moderation must approve the message or the API fails closed.
-- POST /api/matches/:id/ask requires a fan Bearer token and accepts { "question" }. Gemini receives the current persisted score and the latest ten stored deliveries as grounding context. The endpoint is rate-limited.
-- POST /api/matches/:id/simulate requires an admin Bearer token and advances the demo by one delivery.
-- /ws?matchId=<id>&since=<seq> replays all committed missed balls before sending live ball messages. Chat, leaderboard and commentary updates are also delivered on this socket.
+## Configuration
 
-The API uses Redis pub/sub to fan out committed ball, chat, commentary and leaderboard events across API instances. Shared Redis counters enforce the API, authentication and Ask the Match limits. Chat uses an atomic Redis sorted-set sliding window. If Redis is not configured, a single-process in-memory fallback is used for local development only. Production startup requires a TLS-enabled Redis URL.
+The root \`.env.example\` documents the supported variables:
 
-The demo simulator begins after the API connects to MongoDB and ensures the demo match exists. It targets one delivery every two seconds and cycles through two innings indefinitely while keeping the match-wide sequence number increasing.
+| Variable | Purpose |
+| --- | --- |
+| \`NODE_ENV\` | Runtime mode: development, test or production |
+| \`API_PORT\` | Express API port; defaults to 4000 |
+| \`CORS_ORIGINS\` | Comma-separated allowed browser origins |
+| \`TRUST_PROXY_HOPS\` | Number of trusted reverse-proxy hops |
+| \`MONGO_URI\` | MongoDB connection string; local default uses replica set \`rs0\` |
+| \`REDIS_URL\` | Redis URL; local Compose default is \`redis://127.0.0.1:6379\` |
+| \`JWT_SECRET\` | Signing secret for short-lived access tokens |
+| \`ADMIN_EMAIL\`, \`ADMIN_PASSWORD\` | Optional paired credentials for server-provisioned admin |
+| \`GEMINI_API_KEY\`, \`GEMINI_MODEL\` | Server-side Gemini credentials and model name |
+| \`VITE_API_BASE_URL\` | Optional API base URL for the Vite client |
 
-## Segment 4 experience
+Redis is optional for a single-process development run. Without it, the API uses process-local rate-limit state and does not provide cross-process pub/sub. Production configuration requires a TLS Redis URL beginning with \`rediss://\`.
 
-The web client now includes a live scoreboard, current-over tracker, recent ball feed, responsive fan zone, prediction form, moderated chat, leaderboard, Gemini commentary feed and Ask the Match panel. It reconnects to the WebSocket stream from the last applied sequence so the server can replay any missed deliveries.
+In production, use authenticated, TLS-enabled MongoDB and Redis, private networking and a secret manager. The application validates that production MongoDB and Redis connections use TLS and rejects the development JWT secret.
 
-The client keeps its Bearer token in React memory only. Refreshing the page ends the browser session and requires signing in again; the token is not stored in local or session storage.
+## API overview
 
-Gemini commentary is generated for wickets, boundaries and completed overs. It is deliberately non-blocking: a provider timeout or failure never delays the committed ball or live scoreboard. Ask the Match is an authenticated, bounded question endpoint. Its answer is generated from a match snapshot and recent persisted deliveries; facts outside that context should be reported as unavailable.
+The complete request and event contract is documented in [API Reference](docs/API_REFERENCE.md).
 
-## Admin account
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET | \`/api/health\` | Liveness; returns exactly \`{"status":"ok"}\` |
+| GET | \`/api/ready\` | Readiness for MongoDB and configured Redis |
+| POST | \`/api/auth/signup\` | Create a fan account |
+| POST | \`/api/auth/login\` | Authenticate and receive a Bearer token |
+| GET | \`/api/auth/me\` | Return the authenticated user |
+| GET | \`/api/matches\` | List match summaries and score state |
+| GET | \`/api/matches/:id/balls?since=<seq>\` | Read stored deliveries after an exclusive sequence cursor |
+| GET | \`/api/matches/:id/chat\` | Read the latest fifty approved chat messages |
+| GET | \`/api/matches/:id/commentary\` | Read persisted commentary |
+| GET | \`/api/matches/:id/leaderboard\` | Read the prediction leaderboard |
+| POST | \`/api/matches/:id/predictions\` | Submit a fan prediction |
+| POST | \`/api/matches/:id/chat\` | Submit a fan chat message for Gemini moderation |
+| POST | \`/api/matches/:id/ask\` | Ask a grounded match question |
+| POST | \`/api/matches/:id/simulate\` | Admin-only manual demo delivery |
 
-An administrator is provisioned only when both ADMIN_EMAIL and ADMIN_PASSWORD are set in the API environment. Public signup always creates a fan account and rejects extra role fields. Keep admin credentials only in your local .env file or a production secret manager.
+The WebSocket endpoint is \`/ws?matchId=<id>&since=<seq>\`. It replays committed ball events from MongoDB before switching to live events. Redis pub/sub forwards new ball, chat, commentary and leaderboard messages between API processes. See the API reference for event shapes and recovery behavior.
 
-## Security and operational limits
+## Demo match
 
-The API uses explicit CORS allowlisting, Helmet, bounded JSON bodies, rate limits, bcrypt password hashing, signed short-lived JWTs, database-backed roles, strict schema validation, transactional score writes and centralized error responses. Gemini moderation fails closed. Gemini keys stay on the server. This is a defence-in-depth baseline, not a guarantee that software can never be attacked.
+The API creates or ensures the \`demo\` match after connecting to MongoDB. The automatic simulator targets one delivery every two seconds, transitions between two innings and repeats the demo cycle indefinitely. The match-wide delivery sequence continues to increase across innings and cycles.
 
-WebSocket peer sets remain local to each API process, while Redis pub/sub forwards new events between processes. Ball delivery replay remains backed by MongoDB. Redis pub/sub is transient, so chat and commentary history must be reloaded from their read APIs after reconnect. Shared rate limits use Redis atomic operations; production fails closed when Redis is unavailable. A successful load test is required before making latency or capacity claims.
+The simulator is a demonstration data generator, not a live external cricket data feed.
 
-No CI or CD workflow is configured as part of this project. The WebSocket load check is an explicit operator-run command and is not a deployment gate.
+## Authentication and fan participation
+
+Public signup always creates a fan account. Caller-supplied role fields are rejected. Admin access is provisioned from the server environment only when both \`ADMIN_EMAIL\` and \`ADMIN_PASSWORD\` are configured.
+
+Prediction, chat and Ask the Match writes require an authenticated fan. The manual simulation endpoint requires an authenticated admin. The browser keeps its access token in React memory; a page refresh requires signing in again.
+
+## Realtime, Redis and delivery guarantees
+
+MongoDB is the durable source of truth for scores and ball events. Each match uses a monotonically increasing delivery sequence. Ball state and its immutable delivery record are written in one MongoDB transaction.
+
+Redis pub/sub distributes newly published events to other API processes. Pub/sub is transient and is not a durable queue. Ball replay is recovered from MongoDB by sequence cursor. Chat, commentary and leaderboard notifications can be missed during a Redis interruption; persisted chat and commentary can be reloaded through their read endpoints, and leaderboard state can be re-fetched.
+
+The client receives a synchronization signal after Redis reconnection and reconnects so it can replay missed balls. Per-process WebSocket connection limits and peer sets remain local to each API process.
+
+## Rate limits
+
+When Redis is configured, the API uses shared atomic counters for:
+- General API requests: 240 requests per minute per client identity.
+- Signup and login: 20 attempts per 15 minutes per client identity.
+- Ask the Match: 8 questions per minute per authenticated fan.
+- Chat: 5 messages per 10 seconds per fan and match, using a sliding window.
+
+Development without Redis uses in-memory fallbacks. Production fails closed for protected rate-limited requests when the shared Redis store is unavailable.
+
+## Gemini behavior
+
+Gemini moderation is fail-closed: missing credentials, provider errors, timeouts or invalid responses prevent chat messages from being published. Live commentary is requested only for wickets, batter boundaries and completed overs. Commentary is persisted and generated asynchronously after the score transaction so model latency does not block ball recording.
+
+Ask the Match receives a server-retrieved match snapshot and recent stored deliveries. The response is generated text, not an official scorecard. The model can still make mistakes, so do not rely on it as the authoritative source of match facts.
+
+## Validation and production readiness
+
+Source changes for all five segments are committed. Runtime checks have not been run through the GitHub editing connection. Before submission or deployment, run dependency installation, build, type-check, tests, local Docker startup, API smoke tests, Gemini integration checks and the operator WebSocket load test.
+
+No production cloud environment, application container image, CI/CD workflow, managed database, backup plan, monitoring dashboard or disaster-recovery exercise is included. Redis fan-out and the load-test harness are implemented in source, but multi-instance behavior and latency targets remain to be measured.
+
+## Documentation
+
+- [API Reference](docs/API_REFERENCE.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Data Model and Scoring](docs/DATA_MODEL_AND_SCORING.md)
+- [Operations and Deployment](docs/OPERATIONS.md)
+- [Security Baseline](docs/SECURITY_BASELINE.md)
+- [Contributing](CONTRIBUTING.md)
+- [Segment Review Records](docs/)

@@ -1,5 +1,7 @@
 # Segment 2 review record
 
+> Historical checkpoint: this file records the scope and review performed for Segment 2. Later segments extended the implementation.
+
 ## Scope delivered
 
 - MongoDB connection lifecycle and explicit schema index creation.
@@ -15,11 +17,11 @@
 
 ## Review pass 1: Architecture and module boundaries
 
-Verified that HTTP routes call services, services own state transitions, Mongoose models own persistence shape, and the shared contracts package owns boundary validation. The web client does not calculate or submit authoritative score totals. The simulator and WebSocket publication are intentionally deferred to Segment 3.
+Verified that HTTP routes call services, services own state transitions, Mongoose models own persistence shape, and the shared contracts package owns boundary validation. The web client does not calculate or submit authoritative score totals. The simulator and WebSocket publication were intentionally deferred to Segment 3.
 
 ## Review pass 2: Authentication and authorization
 
-Verified that passwords are hashed with bcrypt, hashes are excluded from default query projections, JWT verification pins the signing algorithm, issuer and audience, and tokens expire after one hour. The current role is reloaded from MongoDB for each authenticated request. Public signup assigns the fan role and strict validation rejects caller-supplied role fields. Admin bootstrap requires both server-side environment credentials.
+Verified that passwords are hashed with bcrypt, hashes are excluded from default user query projections, JWT verification pins the signing algorithm, issuer and audience, and tokens expire after one hour. The current role is reloaded from MongoDB for each authenticated request. Public signup assigns the fan role and strict validation rejects caller-supplied role fields. Admin bootstrap requires both server-side environment credentials.
 
 ## Review pass 3: Persistence and concurrency
 
@@ -31,16 +33,16 @@ Verified that wides and no-balls are not legal balls, byes and leg-byes are lega
 
 ## Review pass 5: API safety and operations
 
-Verified explicit CORS allowlisting, Helmet headers, request-size limits, global and authentication-specific rate limits, generic login errors, stable public error responses, environment validation, local database loopback binding and absence of CI/CD workflow files. Liveness retains the exact required health response while readiness is reported separately at `/api/ready`.
+At this checkpoint the API used explicit CORS allowlisting, Helmet headers, request-size limits, global and authentication-specific rate limits, generic login errors, stable public error responses, environment validation, local database loopback binding and no CI/CD workflow. Liveness retained the exact required health response while readiness was reported separately at \`/api/ready\`.
+
+## Deferred at the Segment 2 checkpoint
+
+The automatic demo simulator, WebSocket delivery/replay, prediction lock and scoring, leaderboard, chat moderation, Gemini commentary and Q&A, Redis scale-out and load testing were not part of this checkpoint. These were addressed in later segments.
 
 ## Verification status
 
-These five passes are source-level reviews. The repository editing connection cannot execute a local Node.js runtime, install packages or run MongoDB, so TypeScript compilation, dependency installation, API tests and transaction integration tests remain unverified here. They must be run locally before this segment is described as runtime-verified.
+This was a source-level review. The repository editing connection could not run Node.js, install packages or start MongoDB, so TypeScript compilation, API tests and transaction integration tests remained unverified at that checkpoint.
 
-## Deferred to later segments
+## Current repository status
 
-- Automatic `demo` ball simulator.
-- WebSocket delivery, replay/live handoff and Redis pub/sub.
-- Prediction locks, scoring, leaderboard and chat moderation.
-- Gemini commentary, grounded Ask the Match and AI summaries.
-- Load testing, production hosting and operational monitoring.
+The current implementation includes the later simulator, realtime hub, fan features, Gemini integrations and Redis-based shared rate limits. Runtime validation remains pending; see [Operations](OPERATIONS.md) and [Segment 5 review](SEGMENT_5_REVIEW.md).
