@@ -233,12 +233,13 @@ function initials(name: string): string {
 
 
 function externalMatchState(match: ExternalCricketMatch): "LIVE" | "UPCOMING" | "COMPLETED" {
+  // A final result takes precedence over matchStarted: providers can leave that
+  // flag true after play has begun, including when the match is already over.
   if (match.matchEnded === true) return "COMPLETED";
-  if (match.matchStarted === true) return "LIVE";
 
   const status = (match.status ?? "").toLowerCase();
-  if (/won|draw|tie|no result|complete|abandoned|cancelled/.test(status)) return "COMPLETED";
-  if (/live|in progress|innings|batting|day \d/.test(status)) return "LIVE";
+  if (/won|draw|tie|no result|match ended|match finished|complete|abandoned|cancelled/.test(status)) return "COMPLETED";
+  if (match.matchStarted === true || /live|in progress|innings|batting|day \d/.test(status)) return "LIVE";
   return "UPCOMING";
 }
 
