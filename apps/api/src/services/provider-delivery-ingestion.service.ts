@@ -159,7 +159,17 @@ export async function importProviderDeliveries(
       });
     } catch (error) {
       if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) {
-        duplicate = true;
+        const providerEventAlreadyExists = await BallModel.exists({
+          matchId,
+          providerEventKey: item.providerEventKey
+        });
+        if (providerEventAlreadyExists) {
+          duplicate = true;
+        } else {
+          // A duplicate sequence or another unique-index failure is not an
+          // idempotent replay; surface it rather than silently dropping a ball.
+          throw error;
+        }
       } else {
         throw error;
       }
