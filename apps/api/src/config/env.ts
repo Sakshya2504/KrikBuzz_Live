@@ -13,7 +13,14 @@ const environmentSchema = z
     ADMIN_EMAIL: z.string().email().or(z.literal("")).default(""),
     ADMIN_PASSWORD: z.string().min(12).max(72).or(z.literal("")).default(""),
     GEMINI_API_KEY: z.string().default(""),
-    GEMINI_MODEL: z.string().trim().default("")
+    GEMINI_MODEL: z.string().trim().default(""),
+    CRICKET_API_ENABLED: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
+    CRICKET_API_KEY: z.string().trim().default(""),
+    CRICKET_API_BASE_URL: z.string().url().default("https://api.cricapi.com/v1"),
+    CRICKET_API_CACHE_TTL_MS: z.coerce.number().int().min(60_000).max(86_400_000).default(1_200_000),
+    CRICKET_FANTASY_API_ENABLED: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
+    CRICKET_FANTASY_API_ACKNOWLEDGED: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
+    CRICKET_FANTASY_BALLS_ENDPOINT: z.string().trim().regex(/^[A-Za-z0-9_-]*$/).default("")
   })
   .superRefine((values, context) => {
     if (Boolean(values.ADMIN_EMAIL) !== Boolean(values.ADMIN_PASSWORD)) {
@@ -21,6 +28,30 @@ const environmentSchema = z
         code: z.ZodIssueCode.custom,
         path: ["ADMIN_PASSWORD"],
         message: "ADMIN_EMAIL and ADMIN_PASSWORD must be configured together."
+      });
+    }
+
+    if (values.CRICKET_API_ENABLED && !values.CRICKET_API_KEY) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["CRICKET_API_KEY"],
+        message: "CRICKET_API_KEY is required when CRICKET_API_ENABLED=true."
+      });
+    }
+
+    if (values.CRICKET_FANTASY_API_ENABLED && !values.CRICKET_FANTASY_API_ACKNOWLEDGED) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["CRICKET_FANTASY_API_ACKNOWLEDGED"],
+        message: "Explicit acknowledgement of Fantasy API billing is required before enabling paid ball-by-ball calls."
+      });
+    }
+
+    if (values.CRICKET_FANTASY_API_ENABLED && !values.CRICKET_API_KEY) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["CRICKET_API_KEY"],
+        message: "CRICKET_API_KEY is required when CRICKET_FANTASY_API_ENABLED=true."
       });
     }
 

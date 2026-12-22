@@ -15,6 +15,12 @@ All five implementation segments are committed to the \`main\` branch. This sepa
 | 5 | Redis pub/sub, shared rate limits, load-test tooling and operational documentation | Implemented |
 | Validation | Local install, type-check, tests, Docker services, API, auth, prediction, Gemini moderation, persistence and WebSocket recovery | Passed locally on 2026-12-22; see report |
 
+## External live-match integration (feature branch)
+
+The `feature/cricketdata-live` branch adds a CricketData current-match feed and match-scoped fan chat, Ask the Match, leaderboard reads and Gemini score-snapshot updates. See [CricketData Live Integration](docs/CRICKETDATA_LIVE_INTEGRATION.md) for setup details and current capability boundaries.
+
+The current provider endpoint supplies score snapshots, not verified delivery events. Real-match ball tracking and over predictions remain disabled until a validated Fantasy Ball-by-Ball adapter is available. The demo simulator and its existing features remain separate.
+
 ## Technology
 
 - **Web:** React, TypeScript and Vite

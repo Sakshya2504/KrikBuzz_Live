@@ -34,6 +34,53 @@ interface MatchSummary {
   predictionOpen: boolean;
   latestSeq: number;
   startedAt: string | null;
+  source?: "demo" | "cricketdata";
+  hasBallByBall?: boolean;
+  predictionsEnabled?: boolean;
+  providerFantasyEnabled?: boolean;
+  providerSnapshotSeq?: number | null;
+}
+
+
+interface ExternalScore {
+  runs: number | null;
+  wickets: number | null;
+  overs: string | null;
+  inning: string | null;
+}
+
+interface ExternalCricketMatch {
+  id: string;
+  internalMatchId: string | null;
+  name: string;
+  matchType: string | null;
+  status: string | null;
+  venue: string | null;
+  date: string | null;
+  dateTimeGMT: string | null;
+  teams: string[];
+  teamInfo: Array<{ name: string | null; shortName: string | null; image: string | null }>;
+  score: ExternalScore[];
+  matchStarted: boolean | null;
+  matchEnded: boolean | null;
+  fantasyEnabled: boolean;
+  featureSupport: {
+    scoreboard: boolean;
+    fanChat: boolean;
+    askMatch: boolean;
+    leaderboard: boolean;
+    verifiedBallByBall: boolean;
+    overPredictions: boolean;
+  };
+}
+
+interface ExternalFeedResponse {
+  source: "cricketdata.org";
+  lastUpdatedAt: string;
+  stale: boolean;
+  cacheTtlMs: number;
+  quota: { hitsToday: number | null; hitsLimit: number | null };
+  matches: ExternalCricketMatch[];
 }
 
 interface BallEvent {
@@ -184,6 +231,34 @@ function initials(name: string): string {
     .join("");
 }
 
+
+function externalMatchState(match: ExternalCricketMatch): "LIVE" | "UPCOMING" | "COMPLETED" {
+  if (match.matchEnded === true) return "COMPLETED";
+  if (match.matchStarted === true) return "LIVE";
+
+  const status = (match.status ?? "").toLowerCase();
+  if (/won|draw|tie|no result|complete|abandoned|cancelled/.test(status)) return "COMPLETED";
+  if (/live|in progress|innings|batting|day \d/.test(status)) return "LIVE";
+  return "UPCOMING";
+}
+
+function externalScoreLabel(score: ExternalScore): string {
+  if (score.runs === null) return "Score pending";
+  return score.wickets === null ? String(score.runs) : String(score.runs) + "/" + String(score.wickets);
+}
+
+function providerUpdatedLabel(value: string | null): string {
+  if (!value) return "Update time unavailable";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Update time unavailable";
+  return "Updated " + new Intl.DateTimeFormat(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+    day: "2-digit",
+    month: "short"
+  }).format(date);
+}
+
 export default function App() {
   const [apiState, setApiState] = useState<ApiState>("checking");
   const [socketState, setSocketState] = useState<SocketState>("connecting");
@@ -212,7 +287,76 @@ export default function App() {
   const [predictionBusy, setPredictionBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
+  const [externalMatches, setExternalMatches] = useState<ExternalCricketMatch[]>([]);
+  const [selectedExternalMatchId, setSelectedExternalMatchId] = useState("");
+  const [experienceMode, setExperienceMode] = useState<"auto" | "demo">("auto");
+  const [externalLastUpdatedAt, setExternalLastUpdatedAt] = useState<string | null>(null);
+  const [externalFeedStale, setExternalFeedStale] = useState(false);
+  const [externalFeedLoading, setExternalFeedLoading] = useState(true);
+  const [externalFeedError, setExternalFeedError] = useState("");
+  const [providerRefreshNonce, setProviderRefreshNonce] = useState(0);
+  const [externalChat, setExternalChat] = useState<ChatMessage[]>([]);
+  const [externalLeaderboard, setExternalLeaderboard] = useState<LeaderboardEntry[]>([]);
+  const [externalCommentary, setExternalCommentary] = useState<Commentary[]>([]);
+  const [externalChatText, setExternalChatText] = useState("");
+  const [externalChatBusy, setExternalChatBusy] = useState(false);
+  const [externalQuestion, setExternalQuestion] = useState("");
+  const [externalAnswer, setExternalAnswer] = useState("");
+  const [externalAnswerSeq, setExternalAnswerSeq] = useState<number | null>(null);
+  const [externalAskBusy, setExternalAskBusy] = useState(false);
+  const [externalFanError, setExternalFanError] = useState("");
+  const [externalMatchSummary, setExternalMatchSummary] = useState<MatchSummary | null>(null);
+  const [externalBalls, setExternalBalls] = useState<BallEvent[]>([]);
+  const [externalPredictionBucket, setExternalPredictionBucket] = useState("6-10");
+  const [externalPredictionBusy, setExternalPredictionBusy] = useState(false);
+  const [externalPredictionNotice, setExternalPredictionNotice] = useState("");
+  const externalLastSeqRef = useRef(0);
   const lastSeqRef = useRef(0);
+
+  const liveExternalMatches = externalMatches.filter(
+    (item) => item.internalMatchId && externalMatchState(item) === "LIVE"
+  );
+  const hasLiveExternalMatches = !externalFeedError && liveExternalMatches.length > 0;
+  const showLiveMode = experienceMode === "auto" && hasLiveExternalMatches;
+  const showDemoMode = experienceMode === "demo" || (!externalFeedLoading && !showLiveMode);
+
+  useEffect(() => {
+    let active = true;
+    let timer: number | undefined;
+
+    async function loadExternalMatches() {
+      let nextPollMs = 180_000;
+      try {
+        const result = await apiRequest<ExternalFeedResponse>("/api/cricket/live");
+        if (!active) return;
+        nextPollMs = Math.max(60_000, result.cacheTtlMs + 1_000);
+        setExternalMatches(result.matches);
+        setExternalLastUpdatedAt(result.lastUpdatedAt);
+        setExternalFeedStale(result.stale);
+        setExternalFeedError("");
+        setSelectedExternalMatchId((current) => {
+          if (result.matches.some((item) => item.id === current)) return current;
+          return result.matches.find(
+            (item) => item.internalMatchId && externalMatchState(item) === "LIVE"
+          )?.id ?? result.matches[0]?.id ?? "";
+        });
+      } catch (error) {
+        if (!active) return;
+        setExternalFeedError(error instanceof Error ? error.message : "The external cricket feed is unavailable.");
+      } finally {
+        if (active) {
+          setExternalFeedLoading(false);
+          timer = window.setTimeout(() => void loadExternalMatches(), nextPollMs);
+        }
+      }
+    }
+
+    void loadExternalMatches();
+    return () => {
+      active = false;
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, [providerRefreshNonce]);
 
   useEffect(() => {
     let active = true;
@@ -517,6 +661,238 @@ export default function App() {
     }
   }
 
+  async function submitExternalChat(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!requireSession() || !selectedExternalMatch?.internalMatchId || !externalChatText.trim()) return;
+
+    setExternalChatBusy(true);
+    setExternalFanError("");
+    try {
+      const result = await apiRequest<{ message: ChatMessage }>(
+        "/api/matches/" + selectedExternalMatch.internalMatchId + "/chat",
+        { method: "POST", body: JSON.stringify({ text: externalChatText.trim() }) },
+        token
+      );
+      setExternalChat((current) => [
+        ...current.filter((item) => item.id !== result.message.id),
+        result.message
+      ].slice(-50));
+      setExternalChatText("");
+    } catch (error) {
+      setExternalFanError(error instanceof Error ? error.message : "Your message could not be sent.");
+    } finally {
+      setExternalChatBusy(false);
+    }
+  }
+
+  async function submitExternalQuestion(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!requireSession() || !selectedExternalMatch?.internalMatchId || !externalQuestion.trim()) return;
+
+    setExternalAskBusy(true);
+    setExternalFanError("");
+    setExternalAnswer("");
+    setExternalAnswerSeq(null);
+    try {
+      const result = await apiRequest<{ answer: string; asOfSeq: number }>(
+        "/api/matches/" + selectedExternalMatch.internalMatchId + "/ask",
+        { method: "POST", body: JSON.stringify({ question: externalQuestion.trim() }) },
+        token
+      );
+      setExternalAnswer(result.answer);
+      setExternalAnswerSeq(result.asOfSeq);
+      setExternalQuestion("");
+    } catch (error) {
+      setExternalFanError(error instanceof Error ? error.message : "The match question could not be answered.");
+    } finally {
+      setExternalAskBusy(false);
+    }
+  }
+
+  async function submitExternalPrediction(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!requireSession() || !selectedExternalMatch?.internalMatchId || !externalMatchSummary) return;
+
+    setExternalPredictionBusy(true);
+    setExternalPredictionNotice("");
+    setExternalFanError("");
+    try {
+      await apiRequest(
+        "/api/matches/" + selectedExternalMatch.internalMatchId + "/predictions",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            innings: externalMatchSummary.innings,
+            over: externalMatchSummary.predictionOver,
+            bucket: externalPredictionBucket
+          })
+        },
+        token
+      );
+      setExternalPredictionNotice("Prediction locked for over " + externalMatchSummary.predictionOver + ".");
+    } catch (error) {
+      setExternalFanError(error instanceof Error ? error.message : "Your real-match prediction could not be saved.");
+    } finally {
+      setExternalPredictionBusy(false);
+    }
+  }
+
+  const selectedExternalMatch =
+    externalMatches.find((item) => item.id === selectedExternalMatchId) ??
+    liveExternalMatches[0] ??
+    externalMatches[0] ??
+    null;
+  const externalFeatureMatchId = selectedExternalMatch?.internalMatchId ?? "";
+
+  useEffect(() => {
+    if (!externalFeatureMatchId) {
+      setExternalChat([]);
+      setExternalLeaderboard([]);
+      setExternalCommentary([]);
+      setExternalMatchSummary(null);
+      setExternalBalls([]);
+      externalLastSeqRef.current = 0;
+      return;
+    }
+
+    let active = true;
+    let timer: number | undefined;
+    externalLastSeqRef.current = 0;
+    setExternalMatchSummary(null);
+    setExternalBalls([]);
+
+    async function refreshExternalFanPanels() {
+      try {
+        const [chatResult, leaderboardResult, commentaryResult, matchesResult] = await Promise.all([
+          apiRequest<{ messages: ChatMessage[] }>("/api/matches/" + externalFeatureMatchId + "/chat"),
+          apiRequest<{ leaderboard: LeaderboardEntry[] }>("/api/matches/" + externalFeatureMatchId + "/leaderboard"),
+          apiRequest<{ commentary: Commentary[] }>("/api/matches/" + externalFeatureMatchId + "/commentary"),
+          apiRequest<{ matches: MatchSummary[] }>("/api/matches")
+        ]);
+        if (!active) return;
+
+        const summary = matchesResult.matches.find((item) => item.id === externalFeatureMatchId) ?? null;
+        setExternalMatchSummary(summary);
+        if (summary?.hasBallByBall) {
+          const ballResult = await apiRequest<{ balls: BallEvent[]; ballByBallAvailable: boolean }>(
+            "/api/matches/" + externalFeatureMatchId + "/balls?since=" + externalLastSeqRef.current
+          );
+          if (!active) return;
+          if (ballResult.ballByBallAvailable && ballResult.balls.length > 0) {
+            const newEvents = ballResult.balls.filter((item) => item.seq > externalLastSeqRef.current);
+            if (newEvents.length > 0) {
+              externalLastSeqRef.current = Math.max(externalLastSeqRef.current, ...newEvents.map((item) => item.seq));
+              setExternalBalls((current) => [...current, ...newEvents].slice(-48));
+            }
+          }
+        } else {
+          externalLastSeqRef.current = 0;
+          setExternalBalls([]);
+        }
+
+        setExternalChat(chatResult.messages);
+        setExternalLeaderboard(leaderboardResult.leaderboard);
+        setExternalCommentary(commentaryResult.commentary);
+        setExternalFanError("");
+      } catch (error) {
+        if (!active) return;
+        setExternalFanError(error instanceof Error ? error.message : "External match fan features are unavailable.");
+      } finally {
+        if (active) timer = window.setTimeout(() => void refreshExternalFanPanels(), 15_000);
+      }
+    }
+
+    void refreshExternalFanPanels();
+    return () => {
+      active = false;
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, [externalFeatureMatchId]);
+
+  const externalLatestBall = externalBalls.at(-1);
+  const externalCurrentInnings = externalMatchSummary?.innings ?? externalLatestBall?.innings ?? 1;
+  const externalCurrentOverIndex = externalLatestBall?.innings === externalCurrentInnings
+    ? externalLatestBall.overIndex
+    : Math.max(0, Math.floor(((externalMatchSummary?.score.legalBalls ?? 0) - 1) / 6));
+  const externalRecentOver = externalBalls.filter((ball) =>
+    ball.innings === externalCurrentInnings && ball.overIndex === externalCurrentOverIndex
+  ).slice(-12);
+  useEffect(() => {
+    if (!externalFeatureMatchId || !externalMatchSummary?.hasBallByBall) return;
+
+    let stopped = false;
+    let socket: WebSocket | null = null;
+    let retryTimer: number | undefined;
+    let retryDelay = 750;
+
+    const connect = () => {
+      if (stopped) return;
+      try {
+        socket = new WebSocket(makeSocketUrl(externalFeatureMatchId, externalLastSeqRef.current));
+      } catch {
+        retryTimer = window.setTimeout(connect, retryDelay);
+        retryDelay = Math.min(retryDelay * 2, 8_000);
+        return;
+      }
+
+      socket.onopen = () => {
+        retryDelay = 750;
+      };
+
+      socket.onmessage = (event: MessageEvent<string>) => {
+        let message: RealtimeMessage;
+        try {
+          message = JSON.parse(event.data) as RealtimeMessage;
+        } catch {
+          return;
+        }
+        if (message.type === "sync") {
+          socket?.close(1012, "Realtime stream recovered. Reconnecting to synchronize.");
+          return;
+        }
+        if (message.type !== "ball" || message.matchId !== externalFeatureMatchId) return;
+        if (message.seq <= externalLastSeqRef.current) return;
+
+        externalLastSeqRef.current = message.seq;
+        setExternalBalls((current) => [
+          ...current.filter((item) => item.seq !== message.seq),
+          message
+        ].slice(-48));
+      };
+
+      socket.onclose = () => {
+        if (stopped) return;
+        retryTimer = window.setTimeout(connect, retryDelay);
+        retryDelay = Math.min(retryDelay * 2, 8_000);
+      };
+
+      socket.onerror = () => socket?.close();
+    };
+
+    connect();
+    return () => {
+      stopped = true;
+      if (retryTimer !== undefined) window.clearTimeout(retryTimer);
+      socket?.close();
+    };
+  }, [externalFeatureMatchId, externalMatchSummary?.hasBallByBall]);
+
+  const currentExternalScore = selectedExternalMatch?.score.at(-1) ?? null;
+  const externalTeamNames = selectedExternalMatch
+    ? (selectedExternalMatch.teams.length >= 2
+      ? selectedExternalMatch.teams.slice(0, 2)
+      : selectedExternalMatch.teamInfo.map((team) => team.name).filter((name): name is string => Boolean(name)).slice(0, 2))
+    : [];
+  const externalTeamScore = (teamIndex: number): ExternalScore | null => {
+    if (!selectedExternalMatch || !externalTeamNames[teamIndex]) return null;
+    const teamName = externalTeamNames[teamIndex].toLowerCase();
+    return selectedExternalMatch.score.find((score) => (score.inning ?? "").toLowerCase().includes(teamName))
+      ?? selectedExternalMatch.score[teamIndex]
+      ?? null;
+  };
+  const externalBattingTeamIndex = currentExternalScore?.inning
+    ? externalTeamNames.findIndex((team) => currentExternalScore.inning!.toLowerCase().includes(team.toLowerCase()))
+    : -1;
   const battingTeam = match?.teams[match.battingTeamIndex];
   const bowlingTeam = match?.teams[1 - match.battingTeamIndex];
   const latestBall = match
@@ -553,9 +929,15 @@ export default function App() {
         </div>
 
         <div className="topbar-actions">
-          <div className={"connection-pill " + (socketState === "live" ? "connection-live" : "")} role="status" aria-live="polite">
+          <div className={"connection-pill " + (showLiveMode || socketState === "live" ? "connection-live" : "")} role="status" aria-live="polite">
             <span className="connection-dot" />
-            {socketState === "live" ? "LIVE SYNC" : socketState === "offline" ? "RECONNECTING" : "CONNECTING"}
+            {showLiveMode
+              ? "CRICKETDATA MODE"
+              : socketState === "live"
+                ? "DEMO SYNC"
+                : socketState === "offline"
+                  ? "DEMO OFFLINE"
+                  : "DEMO CONNECTING"}
           </div>
           {user ? (
             <button className="account-button" type="button" onClick={() => {
@@ -584,11 +966,454 @@ export default function App() {
             <p className="welcome-subtitle">Your front-row seat to every run, wicket and turning point.</p>
           </div>
           <div className="welcome-meta">
-            <span className="meta-label">MATCH CENTRE</span>
-            <strong>01 <span>/ 01</span></strong>
-            <span className="meta-caption">LIVE DEMO ARENA</span>
+            <span className="meta-label">{showLiveMode ? "LIVE MATCH CENTRE" : "MATCH CENTRE"}</span>
+            <strong>
+              {showLiveMode
+                ? String(liveExternalMatches.length).padStart(2, "0")
+                : "DEMO"}
+              <span>{showLiveMode ? " / LIVE" : " MODE"}</span>
+            </strong>
+            <span className="meta-caption">
+              {showLiveMode
+                ? "CRICKETDATA PROVIDER"
+                : externalFeedLoading
+                  ? "CHECKING LIVE FIXTURES"
+                  : hasLiveExternalMatches
+                    ? "OPTIONAL DEMO PREVIEW"
+                    : externalFeedError
+                      ? "LIVE FEED UNAVAILABLE"
+                      : "NO ACTIVE LIVE MATCH"}
+            </span>
+            {hasLiveExternalMatches && (
+              <button
+                className="experience-mode-button"
+                type="button"
+                onClick={() => {
+                  if (showLiveMode) {
+                    setExperienceMode("demo");
+                  } else {
+                    const nextLiveMatch = liveExternalMatches[0];
+                    if (nextLiveMatch) setSelectedExternalMatchId(nextLiveMatch.id);
+                    setExperienceMode("auto");
+                  }
+                }}
+              >
+                {showLiveMode ? "TRY DEMO MODE" : "BACK TO LIVE MODE"}
+                <span>↗</span>
+              </button>
+            )}
           </div>
         </section>
+
+        {showLiveMode && (
+          <>
+        <section className="external-feed-section" aria-labelledby="external-feed-title">
+          <div className="external-feed-heading">
+            <div>
+              <p className="section-label">REAL-WORLD CRICKET · CRICKETDATA FEED</p>
+              <h2 id="external-feed-title">Live match selector</h2>
+              <p className="external-feed-subtitle">
+                Choose a real match and follow its score, fan conversation and AI match context. Verified delivery tracking and over predictions activate automatically when the provider's delivery feed is connected.
+              </p>
+            </div>
+            <div className="external-feed-actions">
+              <span className={"external-feed-status " + (externalFeedError ? "feed-unavailable" : externalFeedStale ? "feed-stale" : "feed-available")}>
+                <i /> {externalFeedError ? "FEED UNAVAILABLE" : externalFeedStale ? "CACHED DATA" : "PROVIDER CONNECTED"}
+              </span>
+              <button className="external-refresh-button" type="button" onClick={() => setProviderRefreshNonce((value) => value + 1)}>
+                REFRESH <span>↻</span>
+              </button>
+              <small>{providerUpdatedLabel(externalLastUpdatedAt)}</small>
+            </div>
+          </div>
+
+          {externalFeedLoading ? (
+            <div className="external-feed-message">Loading current matches from the cricket provider…</div>
+          ) : externalMatches.length === 0 ? (
+            <div className="external-feed-message">
+              {externalFeedError
+                ? externalFeedError
+                : "The provider returned no current matches. The demo arena below is still available."}
+            </div>
+          ) : (
+            <div className="external-match-layout">
+              <div className="external-match-list" aria-label="Available external cricket matches">
+                {externalMatches.map((item) => {
+                  const state = externalMatchState(item);
+                  const isSelected = selectedExternalMatch?.id === item.id;
+                  return (
+                    <button
+                      className={"external-match-option " + (isSelected ? "external-match-selected" : "")}
+                      type="button"
+                      key={item.id}
+                      aria-pressed={isSelected}
+                      onClick={() => setSelectedExternalMatchId(item.id)}
+                    >
+                      <span className={"external-state-tag state-" + state.toLowerCase()}>{state}</span>
+                      <strong>{item.name}</strong>
+                      <span className="external-match-meta">{item.matchType?.toUpperCase() ?? "CRICKET"} · {item.teams.join(" vs ") || "Teams to be announced"}</span>
+                      <span className="external-match-capability">{item.fantasyEnabled ? "FANTASY BALL FEED LISTED · PAID API ACCESS" : "SCORE SNAPSHOTS ONLY"}</span>
+                      <span className="external-match-scoreline">
+                        {item.score.length > 0
+                          ? item.score.map((score) => externalScoreLabel(score)).join("  ·  ")
+                          : "Score not available yet"}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {selectedExternalMatch && (
+                <article className="external-match-detail" aria-live="polite">
+                  <div className="external-detail-top">
+                    <span className={"external-state-tag state-" + externalMatchState(selectedExternalMatch).toLowerCase()}>
+                      {externalMatchState(selectedExternalMatch)}
+                    </span>
+                    <span>{selectedExternalMatch.matchType?.toUpperCase() ?? "CRICKET"}</span>
+                  </div>
+                  <h3>{selectedExternalMatch.name}</h3>
+                  <p className="external-detail-status">{selectedExternalMatch.status ?? "Match status not supplied"}</p>
+                  <div className="external-team-row">
+                    {(selectedExternalMatch.teams.length > 0
+                      ? selectedExternalMatch.teams
+                      : selectedExternalMatch.teamInfo.map((team) => team.name).filter((name): name is string => Boolean(name))
+                    ).map((team, index) => (
+                      <span key={team}>
+                        <b>{selectedExternalMatch.teamInfo[index]?.shortName ?? initials(team)}</b>
+                        {team}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="external-score-list">
+                    {selectedExternalMatch.score.length > 0 ? selectedExternalMatch.score.map((score, index) => (
+                      <div className="external-score-row" key={score.inning ?? String(index)}>
+                        <span>{score.inning ?? "INNINGS " + String(index + 1)}</span>
+                        <strong>{externalScoreLabel(score)}</strong>
+                        <small>{score.overs ? score.overs + " OVERS" : "OVERS N/A"}</small>
+                      </div>
+                    )) : (
+                      <div className="external-score-empty">No innings score has been published yet.</div>
+                    )}
+                  </div>
+                  <div className="external-detail-footer">
+                    <span>{selectedExternalMatch.venue ?? "Venue not supplied"}</span>
+                    <span>{selectedExternalMatch.date ?? selectedExternalMatch.dateTimeGMT ?? "Date not supplied"}</span>
+                  </div>
+                  <p className="external-provider-note">Source: CricketData.org · Provider snapshots are cached and may be delayed.</p>
+                </article>
+              )}
+            </div>
+          )}
+        </section>
+
+        {selectedExternalMatch && (
+          <section className="external-live-score-card" aria-labelledby="external-live-score-title">
+            <div className="external-live-score-top">
+              <div>
+                <span className={"external-state-tag state-" + externalMatchState(selectedExternalMatch).toLowerCase()}>
+                  {externalMatchState(selectedExternalMatch)}
+                </span>
+                <span className="external-score-source">CRICKETDATA.ORG · EXTERNAL LIVE SCORE</span>
+              </div>
+              <span className="external-live-updated">{providerUpdatedLabel(externalLastUpdatedAt)}</span>
+            </div>
+
+            <div className="external-live-score-body">
+              <div className="external-live-team">
+                <span className="external-live-kicker">{externalBattingTeamIndex === 0 ? "BATTING" : "TEAM 1"}</span>
+                <span className="external-live-crest">{initials(externalTeamNames[0] ?? "Team 1")}</span>
+                <strong>{externalTeamNames[0] ?? "Team 1"}</strong>
+                <b>{externalScoreLabel(externalTeamScore(0) ?? { runs: null, wickets: null, overs: null, inning: null })}</b>
+                <small>{externalTeamScore(0)?.overs ? externalTeamScore(0)!.overs + " OVERS" : "OVERS N/A"}</small>
+              </div>
+
+              <div className="external-live-score-centre">
+                <p id="external-live-score-title">{selectedExternalMatch.name}</p>
+                <strong>{currentExternalScore ? externalScoreLabel(currentExternalScore) : "—"}</strong>
+                <span>{currentExternalScore?.overs ? currentExternalScore.overs + " OVERS" : "SCORE NOT AVAILABLE"}</span>
+                <small>{currentExternalScore?.inning ?? selectedExternalMatch.status ?? "Match score"}</small>
+              </div>
+
+              <div className="external-live-team external-live-team-right">
+                <span className="external-live-kicker">{externalBattingTeamIndex === 1 ? "BATTING" : "TEAM 2"}</span>
+                <span className="external-live-crest">{initials(externalTeamNames[1] ?? "Team 2")}</span>
+                <strong>{externalTeamNames[1] ?? "Team 2"}</strong>
+                <b>{externalScoreLabel(externalTeamScore(1) ?? { runs: null, wickets: null, overs: null, inning: null })}</b>
+                <small>{externalTeamScore(1)?.overs ? externalTeamScore(1)!.overs + " OVERS" : "OVERS N/A"}</small>
+              </div>
+            </div>
+
+            <div className="external-live-score-footer">
+              <span>{selectedExternalMatch.venue ?? "Venue not supplied"}</span>
+              <span>{selectedExternalMatch.matchType?.toUpperCase() ?? "CRICKET"} · {selectedExternalMatch.status ?? "Status unavailable"}</span>
+              <span>{externalFeedStale ? "SHOWING LAST CACHED DATA" : "PROVIDER DATA SNAPSHOT"}</span>
+            </div>
+            <p className="external-live-disclaimer">
+              {externalMatchSummary?.hasBallByBall
+                ? "Verified provider deliveries are connected for this match. The ball tracker and over predictions use the imported delivery feed."
+                : "This provider feed currently supplies score snapshots. Match chat, Ask the Match, leaderboard and AI match-state notes are linked to this real match; ball tracking and over predictions need verified provider deliveries."}
+            </p>
+          </section>
+        )}
+
+        {selectedExternalMatch?.internalMatchId && (
+          <section className="external-fan-zone" aria-labelledby="external-fan-zone-title">
+            <div className="external-fan-zone-heading">
+              <div>
+                <p className="section-label">REAL MATCH · FAN EXPERIENCE</p>
+                <h2 id="external-fan-zone-title">Join this match</h2>
+                <p>Chat, ask match questions and follow this match's community leaderboard.</p>
+              </div>
+              <span className="external-match-context">{selectedExternalMatch.name}</span>
+            </div>
+
+            {externalFanError && <div className="external-fan-error" role="status">{externalFanError}</div>}
+
+            <div className="external-live-features">
+              <section className="external-fan-panel">
+                <div className="panel-heading">
+                  <div>
+                    <p className="section-label">VERIFIED PROVIDER DELIVERIES</p>
+                    <h3>Real-match ball tracker</h3>
+                  </div>
+                  <span className="feed-count">{externalBalls.length} RECENT</span>
+                </div>
+                {externalMatchSummary?.hasBallByBall ? (
+                  <>
+                    <div className="over-track" aria-label="Real match deliveries in current over">
+                      {externalRecentOver.length > 0 ? externalRecentOver.map((ball) => (
+                        <div className="delivery-item" key={ball.seq}>
+                          <span className={"delivery-chip " + (ball.wicket?.countsAsWicket ? "chip-wicket" : ball.batterRuns === 6 ? "chip-six" : ball.batterRuns === 4 ? "chip-four" : "")}>
+                            {ballLabel(ball)}
+                          </span>
+                          <small>{ball.overIndex + 1}.{ball.legalBallNumber}</small>
+                        </div>
+                      )) : (
+                        <div className="empty-track"><span className="track-pulse" /><span>Waiting for verified deliveries from the provider.</span></div>
+                      )}
+                    </div>
+                    <div className="ball-feed external-provider-ball-feed">
+                      {[...externalBalls].reverse().slice(0, 12).map((ball) => (
+                        <article className="feed-row" key={ball.seq}>
+                          <span className="feed-over">{ball.overIndex + 1}.{ball.legalBallNumber}</span>
+                          <span className={"feed-result " + (ball.wicket?.countsAsWicket ? "result-wicket" : ball.batterRuns === 6 ? "result-six" : ball.batterRuns === 4 ? "result-four" : "")}>{ballLabel(ball)}</span>
+                          <div className="feed-description">
+                            <strong>{ball.wicket?.countsAsWicket ? ball.wicket.playerOut : ball.batter}</strong>
+                            <span>{ballDescription(ball)}</span>
+                          </div>
+                          <span className="feed-total">+{ball.totalRuns}</span>
+                        </article>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <div className="external-score-empty">
+                    Verified ball-by-ball ingestion is not active for this match yet. The provider's Fantasy endpoint must be enabled and its delivery format validated first.
+                  </div>
+                )}
+              </section>
+
+              <section className="external-fan-panel">
+                <div className="prediction-heading">
+                  <div>
+                    <p className="section-label">PREDICT REAL MATCH OVERS</p>
+                    <h3>Predict the next over</h3>
+                  </div>
+                  <span className="prediction-flag">+10 PTS</span>
+                </div>
+                {externalMatchSummary?.hasBallByBall ? (
+                  <>
+                    <p className="prediction-copy">
+                      {externalMatchSummary.predictionOpen
+                        ? "Predict how many runs the batting team will score in over " + externalMatchSummary.predictionOver + "."
+                        : "Predictions open after the current over is complete."}
+                    </p>
+                    <form onSubmit={submitExternalPrediction}>
+                      <div className="bucket-options" role="group" aria-label="Choose the real-match runs range">
+                        {["0-5", "6-10", "11+"].map((bucket) => (
+                          <button
+                            type="button"
+                            key={bucket}
+                            className={externalPredictionBucket === bucket ? "bucket-selected" : ""}
+                            aria-pressed={externalPredictionBucket === bucket}
+                            onClick={() => setExternalPredictionBucket(bucket)}
+                          >
+                            {bucket}<small>RUNS</small>
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        className="button-primary full-button"
+                        type="submit"
+                        disabled={!user || externalPredictionBusy || !externalMatchSummary.predictionsEnabled || !externalMatchSummary.predictionOpen || externalMatchSummary.status !== "live"}
+                      >
+                        {externalPredictionBusy ? "SAVING…" : externalMatchSummary.predictionOpen ? "LOCK REAL-MATCH PREDICTION" : "WINDOW LOCKED"} <span>↗</span>
+                      </button>
+                    </form>
+                    {externalPredictionNotice && <p className="microcopy">{externalPredictionNotice}</p>}
+                    {!user && <p className="microcopy">Sign in to predict this match.</p>}
+                  </>
+                ) : (
+                  <div className="external-score-empty">
+                    Over predictions are disabled until verified delivery data is connected. Score snapshots alone cannot determine each over's actual runs.
+                  </div>
+                )}
+              </section>
+            </div>
+
+            <div className="external-fan-grid">
+              <section className="external-fan-panel">
+                <div className="chat-heading">
+                  <div>
+                    <p className="section-label">MATCH-SPECIFIC DISCUSSION</p>
+                    <h3>Fan conversation</h3>
+                  </div>
+                  <span className="online-count"><i /> {externalChat.length} MESSAGES</span>
+                </div>
+                <div className="chat-list external-chat-list" aria-live="polite" aria-relevant="additions">
+                  {externalChat.length > 0 ? externalChat.slice(-14).map((message) => (
+                    <article className="chat-message" key={message.id}>
+                      <span className="chat-avatar">{initials(message.userName)}</span>
+                      <div className="chat-message-body">
+                        <div className="chat-message-meta">
+                          <strong>{message.userName}</strong>
+                          <time>{formatTime(message.createdAt)}</time>
+                        </div>
+                        <p>{message.text}</p>
+                      </div>
+                    </article>
+                  )) : (
+                    <div className="chat-empty"><span>✦</span><p>Be the first to start this match's conversation.</p></div>
+                  )}
+                </div>
+                <form className="chat-form" onSubmit={submitExternalChat}>
+                  <label className="visually-hidden" htmlFor="external-chat-input">Write a message for this match</label>
+                  <input
+                    id="external-chat-input"
+                    value={externalChatText}
+                    onChange={(event) => setExternalChatText(event.target.value)}
+                    maxLength={400}
+                    placeholder={user ? "Share your match reaction…" : "Sign in to join the crowd"}
+                    disabled={!user || externalChatBusy}
+                  />
+                  <button type="submit" aria-label="Send match message" disabled={!user || externalChatBusy || !externalChatText.trim()}>
+                    {externalChatBusy ? "…" : "↑"}
+                  </button>
+                </form>
+                <p className="microcopy">Messages are scoped to this match and checked by Gemini moderation.</p>
+              </section>
+
+              <section className="external-fan-panel">
+                <div className="chat-heading">
+                  <div>
+                    <p className="section-label">GROUNDED IN PROVIDER SCORE DATA</p>
+                    <h3>Ask this match</h3>
+                  </div>
+                  <span className="ai-live-tag">GEMINI</span>
+                </div>
+                <p className="external-ask-description">Ask about the supplied teams, score, wickets, overs or match status. The current free score feed does not include verified delivery detail.</p>
+                <form className="ask-form" onSubmit={submitExternalQuestion}>
+                  <label className="visually-hidden" htmlFor="external-ask-input">Ask a question about this real match</label>
+                  <textarea
+                    id="external-ask-input"
+                    value={externalQuestion}
+                    onChange={(event) => setExternalQuestion(event.target.value)}
+                    maxLength={500}
+                    minLength={8}
+                    rows={3}
+                    placeholder="Summarise the current match situation."
+                    disabled={!user || externalAskBusy}
+                  />
+                  <button className="button-primary full-button" type="submit" disabled={!user || externalAskBusy || externalQuestion.trim().length < 8}>
+                    {externalAskBusy ? "THINKING…" : "ASK ABOUT THIS MATCH"} <span>✧</span>
+                  </button>
+                </form>
+                {externalAnswer && (
+                  <div className="answer-card" aria-live="polite">
+                    <span className="answer-label">MATCH ANSWER <b>· SNAPSHOT #{externalAnswerSeq}</b></span>
+                    <p>{externalAnswer}</p>
+                  </div>
+                )}
+                {!user && <p className="microcopy">Sign in to ask this match a question.</p>}
+              </section>
+            </div>
+
+            <div className="external-fan-grid external-fan-grid-lower">
+              <section className="external-fan-panel">
+                <div className="leaderboard-heading">
+                  <div>
+                    <p className="section-label">THIS MATCH ONLY</p>
+                    <h3>Fan leaderboard</h3>
+                  </div>
+                  <span className="leaderboard-crown">♛</span>
+                </div>
+                {externalLeaderboard.length > 0 ? (
+                  <div className="leaderboard-list">
+                    {externalLeaderboard.slice(0, 8).map((entry, index) => (
+                      <div className="leaderboard-row" key={entry.userId}>
+                        <span className={"leader-rank " + (index === 0 ? "rank-first" : "")}>{String(index + 1).padStart(2, "0")}</span>
+                        <span className="leader-avatar">{initials(entry.name)}</span>
+                        <strong>{entry.name}</strong>
+                        <span className="leader-points">{entry.points} <small>PTS</small></span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="leaderboard-empty">The real-match leaderboard will populate once verified delivery data enables scored prediction rounds.</p>
+                )}
+              </section>
+
+              <section className="external-fan-panel">
+                <div className="commentary-heading">
+                  <div>
+                    <p className="section-label">SCORE-SNAPSHOT CONTEXT</p>
+                    <h3>AI match updates</h3>
+                  </div>
+                  <span className="ai-live-tag">GEMINI</span>
+                </div>
+                {externalCommentary.length > 0 ? (
+                  <div className="commentary-list" aria-live="polite">
+                    {[...externalCommentary].reverse().slice(0, 6).map((item) => (
+                      <article className="commentary-item" key={item.id}>
+                        <span className="commentary-spark">✧</span>
+                        <div>
+                          <p>{item.text}</p>
+                          <span>INNINGS {item.innings} · SNAPSHOT #{item.sourceSeq}</span>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="commentary-empty">
+                    <span>✧</span>
+                    <p>AI match-state notes appear after meaningful score changes.</p>
+                    <small>Requires GEMINI_API_KEY and GEMINI_MODEL on the API server.</small>
+                  </div>
+                )}
+              </section>
+            </div>
+
+            <div className="external-feature-limit">
+              <div>
+                <strong>
+                  {externalMatchSummary?.hasBallByBall
+                    ? "Verified delivery tracking is active for this match."
+                    : "Ball tracker and over predictions are safely locked for this match."}
+                </strong>
+                <span>
+                  {externalMatchSummary?.hasBallByBall
+                    ? "Genuine provider deliveries are persisted and streamed. Prediction points are scored from the completed delivery record for each over."
+                    : "The currentMatches API supplies score snapshots, not verified deliveries. These features activate only after the provider's Fantasy Ball-by-Ball feed is configured and validated."}
+                </span>
+              </div>
+              <span className="external-feature-lock">
+                {externalMatchSummary?.hasBallByBall ? "DELIVERY FEED ACTIVE" : "VERIFIED BALL FEED REQUIRED"}
+              </span>
+            </div>
+          </section>
+        )}
+          </>
+        )}
 
         {notice && (
           <div className="notice-banner" role="status">
@@ -597,24 +1422,35 @@ export default function App() {
           </div>
         )}
 
-        {loading ? (
+        {(!showLiveMode && (loading || (!showDemoMode && externalFeedLoading))) ? (
           <section className="loading-card" aria-live="polite">
             <div className="loading-orbit" />
-            <p>Connecting to the live match engine…</p>
+            <p>{externalFeedLoading && !showLiveMode ? "Checking for an active real match…" : "Connecting to the demo match engine…"}</p>
           </section>
-        ) : apiState === "offline" || !match ? (
+        ) : !showLiveMode && (apiState === "offline" || !match) ? (
           <section className="error-card" role="alert">
             <span className="error-icon">!</span>
             <h2>Match centre unavailable</h2>
             <p>{notice || "The API is not responding. Start the API and database, then refresh this page."}</p>
             <button className="button-primary" type="button" onClick={() => window.location.reload()}>TRY AGAIN <span>↻</span></button>
           </section>
-        ) : (
+        ) : showDemoMode && match ? (
           <>
-            <section className="match-card" aria-labelledby="match-title">
+            <div className="demo-mode-banner">
+              <span>{experienceMode === "demo" ? "OPTIONAL DEMO MODE" : "AUTOMATIC DEMO FALLBACK"}</span>
+              <strong>Simulator-powered practice match</strong>
+              <small>
+                {experienceMode === "demo"
+                  ? "You switched to the simulator to explore ball tracking, predictions, chat and AI features. Real-match data remains separate."
+                  : externalFeedError
+                    ? "The live cricket provider is unavailable. The simulator is active so the match centre remains demonstrable."
+                    : "No active external live match is available right now. The simulator is active until a real match appears."}
+              </small>
+            </div>
+            <section className="match-card demo-match-card" aria-labelledby="match-title">
               <div className="match-card-top">
-                <div className="match-badge"><span className="live-dot" /> LIVE MATCH</div>
-                <div className="match-meta">{match.format} <span>•</span> INNINGS {match.innings} <span>•</span> CYCLE {match.cycle + 1}</div>
+                <div className="match-badge"><span className="live-dot" /> DEMO SIMULATOR</div>
+                <div className="match-meta">{match.format} <span>•</span> DEMO INNINGS {match.innings} <span>•</span> CYCLE {match.cycle + 1}</div>
                 <div className="match-seq">FEED #{String(match.latestSeq).padStart(4, "0")}</div>
               </div>
 
@@ -936,7 +1772,7 @@ export default function App() {
               </aside>
             </div>
           </>
-        )}
+        ) : null}
       </main>
 
       <footer className="app-footer">

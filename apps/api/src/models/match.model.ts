@@ -25,8 +25,14 @@ const matchSchema = new Schema(
     title: { type: String, required: true, trim: true, maxlength: 120 },
     format: { type: String, enum: ["T20", "ODI", "Test"], default: "T20" },
     status: { type: String, enum: ["scheduled", "live", "completed"], default: "live" },
+    source: { type: String, enum: ["demo", "cricketdata"], default: "demo", index: true },
+    providerMatchId: { type: String, default: null },
+    providerUpdatedAt: { type: Date, default: null },
+    providerFantasyEnabled: { type: Boolean, default: false },
+    providerSnapshotSeq: { type: Number, required: true, min: 0, default: 0 },
+    hasBallByBall: { type: Boolean, default: false },
     teams: { type: [teamSchema], required: true, validate: (value: unknown[]) => value.length === 2 },
-    innings: { type: Number, required: true, min: 1, max: 2, default: 1 },
+    innings: { type: Number, required: true, min: 1, max: 4, default: 1 },
     battingTeamIndex: { type: Number, required: true, min: 0, max: 1, default: 0 },
     cycle: { type: Number, required: true, min: 0, default: 0 },
     score: { type: scoreSchema, required: true, default: () => ({}) },
@@ -40,6 +46,10 @@ const matchSchema = new Schema(
 );
 
 matchSchema.index({ status: 1, updatedAt: -1 });
+matchSchema.index(
+  { providerMatchId: 1 },
+  { unique: true, partialFilterExpression: { providerMatchId: { $type: "string" } } }
+);
 
 // The match document serializes ball sequence allocation and over lock transitions.
 export type MatchRecord = InferSchemaType<typeof matchSchema>;

@@ -21,7 +21,7 @@ const commentarySchema = z.object({
   matchId: z.string().min(1).max(64),
   text: z.string().min(12).max(320),
   sourceSeq: z.number().int().positive(),
-  innings: z.number().int().min(1).max(2),
+  innings: z.number().int().min(1).max(4),
   createdAt: z.string().datetime()
 }).strict();
 

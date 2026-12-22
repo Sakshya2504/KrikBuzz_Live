@@ -20,8 +20,8 @@ export const matchesRouter = Router();
 
 const sinceSchema = z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const predictionBodySchema = z.object({
-  innings: z.number().int().min(1).max(2),
-  over: z.number().int().min(1).max(20),
+  innings: z.number().int().min(1).max(4),
+  over: z.number().int().min(1).max(450),
   bucket: runsBucketSchema
 }).strict();
 const chatBodySchema = z.object({
@@ -42,7 +42,7 @@ const askRateLimiter = createDistributedRateLimit({
 
 matchesRouter.get("/", async (_request, response) => {
   const matches = await MatchModel.find()
-    .select("_id title format status teams innings battingTeamIndex cycle score latestSeq startedOverIndex startedAt updatedAt")
+    .select("_id title format status source providerMatchId providerUpdatedAt providerFantasyEnabled providerSnapshotSeq hasBallByBall teams innings battingTeamIndex cycle score latestSeq startedOverIndex startedAt updatedAt")
     .sort({ updatedAt: -1 })
     .lean();
 
@@ -52,6 +52,13 @@ matchesRouter.get("/", async (_request, response) => {
       title: match.title,
       format: match.format,
       status: match.status,
+      source: match.source ?? "demo",
+      providerMatchId: match.providerMatchId ?? null,
+      providerUpdatedAt: match.providerUpdatedAt?.toISOString() ?? null,
+      providerFantasyEnabled: match.providerFantasyEnabled ?? false,
+      providerSnapshotSeq: match.source === "cricketdata" ? (match.providerSnapshotSeq ?? 0) : null,
+      hasBallByBall: match.source === "cricketdata" ? match.hasBallByBall : true,
+      predictionsEnabled: match.source !== "cricketdata" || match.hasBallByBall,
       teams: match.teams,
       innings: match.innings,
       battingTeamIndex: match.battingTeamIndex,
@@ -61,7 +68,16 @@ matchesRouter.get("/", async (_request, response) => {
         overs: formatOvers(match.score.legalBalls)
       },
       predictionOver: Math.floor(match.score.legalBalls / 6) + 1,
-      predictionOpen: match.score.wickets < 10 && match.score.legalBalls < 120 && match.startedOverIndex < Math.floor(match.score.legalBalls / 6) && Math.floor(match.score.legalBalls / 6) + 1 <= 20,
+      predictionOpen: (() => {
+        const maximumOvers = match.format === "T20" ? 20 : match.format === "ODI" ? 50 : 450;
+        const nextOver = Math.floor(match.score.legalBalls / 6) + 1;
+        return (match.source !== "cricketdata" || match.hasBallByBall) &&
+          match.status === "live" &&
+          match.score.wickets < 10 &&
+          match.score.legalBalls < maximumOvers * 6 &&
+          match.startedOverIndex < nextOver - 1 &&
+          nextOver <= maximumOvers;
+      })(),
       latestSeq: match.latestSeq,
       startedAt: match.startedAt
     }))
@@ -77,8 +93,8 @@ matchesRouter.get("/:id/balls", async (request, response, next) => {
     return;
   }
 
-  const matchExists = await MatchModel.exists({ _id: matchId.data });
-  if (!matchExists) {
+  const match = await MatchModel.findById(matchId.data).select("source hasBallByBall").lean();
+  if (!match) {
     next(new AppError(404, "MATCH_NOT_FOUND", "The requested match was not found."));
     return;
   }
@@ -92,6 +108,8 @@ matchesRouter.get("/:id/balls", async (request, response, next) => {
     .lean();
 
   response.status(200).json({
+    source: match.source ?? "demo",
+    ballByBallAvailable: match.source === "cricketdata" ? match.hasBallByBall : true,
     balls: balls.map((ball) => ({
       type: "ball",
       matchId: ball.matchId,
@@ -210,7 +228,8 @@ matchesRouter.get("/:id/commentary", async (request, response, next) => {
       id: String(entry._id),
       matchId: entry.matchId,
       text: entry.content,
-      sourceSeq: entry.sourceSeq,
+      sourceKind: entry.sourceKind ?? "delivery",
+      sourceSeq: entry.sourceKind === "snapshot" ? entry.sourceSeq - 1_000_000_000 : entry.sourceSeq,
       innings: entry.innings,
       createdAt: entry.generatedAt.toISOString()
     }))

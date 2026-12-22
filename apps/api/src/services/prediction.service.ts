@@ -59,8 +59,20 @@ export async function placePrediction(
       if (match.status !== "live") {
         throw new AppError(409, "MATCH_NOT_LIVE", "Predictions are only open for live matches.");
       }
+      if (match.source === "cricketdata" && !match.hasBallByBall) {
+        throw new AppError(
+          409,
+          "BALL_BY_BALL_REQUIRED",
+          "Predictions are unavailable for this external match until verified ball-by-ball data is connected."
+        );
+      }
       if (input.innings !== match.innings) {
         throw new AppError(409, "INNINGS_MISMATCH", "Predictions must target the active innings.");
+      }
+
+      const maximumOvers = match.format === "T20" ? 20 : match.format === "ODI" ? 50 : 450;
+      if (input.over > maximumOvers) {
+        throw new AppError(400, "PREDICTION_OVER_INVALID", "The requested over is outside this match format.");
       }
 
       // The public API uses cricket's familiar one-based over numbers.
