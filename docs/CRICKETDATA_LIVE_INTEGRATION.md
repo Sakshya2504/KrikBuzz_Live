@@ -70,3 +70,12 @@ After the provider response shape and ball endpoint are confirmed:
 - The 20-minute current-match cache is conservative for the Lifetime Free 100-hit/day basic API allowance. Provider snapshots may be older than the provider's own latest data.
 - The current external match panels poll KrikBuzz's own API for chat, leaderboard, commentary and imported deliveries; those requests do not consume CricketData hits.
 - Provider snapshot revisions are never used as ball sequence numbers. Only validated provider deliveries can be sent through the existing ball replay WebSocket.
+
+
+## Live-first / demo-fallback experience
+
+The web client defaults to the real-match experience when the provider returns at least one active live match that can be mapped to an internal match record. In that mode, the real-match selector, score centre, fan zone, delivery tracker and prediction panel are shown; the standalone simulator arena is hidden.
+
+A visible `TRY DEMO MODE` control lets a presenter open the simulator without mixing its data into the real match. `BACK TO LIVE MODE` returns to the first available active live fixture.
+
+When there is no active provider live match, or the provider request fails without a usable cached response, the application automatically shows the simulator as a clearly labelled fallback. The provider is checked again on its normal polling cycle; when a live match becomes available, automatic mode switches back to the real-match experience. The simulator and its data remain intact in the background.
