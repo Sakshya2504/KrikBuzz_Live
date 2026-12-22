@@ -2,61 +2,77 @@
 
 ## System boundaries
 
-KrikBuzz Live is a TypeScript monorepo. The web application is a presentation client. The API owns identity, match state, score calculations, prediction state, chat policy and AI orchestration. MongoDB is the durable source of truth. WebSocket messages notify clients about committed events, not an independent source of truth.
+KrikBuzz Live is a TypeScript monorepo. The React/Vite web client is a presentation layer. The Express API owns identity, authorization, match state, scoring, prediction decisions, chat moderation and AI orchestration. MongoDB is the durable source of truth. Redis coordinates transient realtime fan-out and shared rate limits.
+
+## Runtime components
+
+- **Web client:** fetches match and fan data, submits authenticated fan actions and consumes the WebSocket feed.
+- **API process:** validates HTTP requests, authenticates callers, executes domain services and serves read-only WebSocket connections.
+- **MongoDB:** stores users, matches, immutable balls, predictions, chat messages, match insights and simulator lease state.
+- **Redis:** provides a command connection for counters and event publishing, plus a dedicated subscriber connection for cross-process event delivery.
+- **Gemini:** moderates fan chat and generates selective commentary and match Q&A. API credentials remain server-side.
 
 ## Data model
 
-- User: normalized unique email, bcrypt password hash and server-assigned fan or admin role.
-- Match: stable string identifier, teams, innings state, current scoreboard and sequence allocation counter.
-- Ball: immutable delivery record with a match-scoped sequence number, innings cycle, player names, batter runs, extras, wicket and event timestamp.
-- Prediction: one user prediction per match cycle, innings and over, with result bucket and awarded points.
-- Chat message: authenticated author, bounded message text and moderation provider metadata.
-- Match insight: persisted Gemini commentary linked to the exact match sequence that triggered it.
-- Simulator lease: the API instance currently permitted to advance the demo match.
+- **User:** normalized unique email, display name, bcrypt password hash and server-controlled fan/admin role.
+- **Match:** stable identifier, teams, active innings, batting team, demo cycle, score, next sequence, latest sequence, last started over and prediction lock version.
+- **Ball:** immutable delivery record with match/cycle/sequence, innings, over/ball position, players, batter runs, extras, wicket and event timestamp.
+- **Prediction:** one fan prediction per match cycle, innings and over, with selected bucket and awarded points.
+- **Chat message:** authenticated author, bounded text and moderation metadata.
+- **Match insight:** persisted Gemini commentary linked to the source delivery sequence.
+- **Simulator lease:** identifies the API process allowed to advance the demo stream.
 
 ## Request and event path
 
-1. A client calls the API over HTTPS.
-2. The API authenticates the caller and validates the request against a shared contract.
-3. A domain service performs the state transition and persists it.
-4. After the database commit, a typed event is published to the realtime layer.
-5. The WebSocket hub sends the event to connected match subscribers.
-6. A reconnecting client supplies its last sequence number. The hub registers the socket, reads a database watermark, replays stored events through that watermark, then drains events buffered while replay was running before entering live mode.
-7. If publishers arrive out of order, each peer uses its last sequence and retrieves missing committed events from MongoDB before sending a later event.
-8. AI work never delays score persistence or live ball fan-out.
+1. A browser calls an API endpoint.
+2. Authentication and route middleware enforce the required role; request bodies and identifiers are validated.
+3. A service performs the state transition and writes it to MongoDB.
+4. For ball events, the match scoreboard update and immutable ball insert occur in one MongoDB transaction.
+5. After commit, the event is delivered to WebSocket peers connected to the publishing API process.
+6. The publisher sends a schema-validated envelope to the Redis realtime channel.
+7. Other API processes validate the envelope, ignore events they originated and dispatch valid events to their own connected peers.
+8. A reconnecting browser supplies its last applied ball sequence. The WebSocket hub replays committed balls from MongoDB and then switches to live delivery.
 
-## Event ordering
+AI commentary and prediction scoring are scheduled after the ball transaction and must not delay the immediate committed ball event.
 
-Each match has a monotonically increasing sequence number. Sequence allocation and ball persistence happen in one MongoDB transaction. Clients apply events in sequence order and detect gaps. Replay uses the durable ball collection and a bounded buffer to avoid the replay-to-live race. Replay reads storage in bounded batches so a long-running demo does not create an unbounded database response.
+## Event ordering and recovery
+
+Each match has a monotonically increasing sequence number across innings and demo cycles. Ball sequence allocation and ball persistence happen in one MongoDB transaction. A WebSocket peer tracks the last sequence it sent and buffers newer events while replay is active. If a later event arrives before the expected sequence, the hub queries MongoDB for missing committed events before continuing.
+
+Redis pub/sub is transient, not an event log. A process disconnected from Redis may miss chat, commentary or leaderboard notifications. Those records are persisted before publication, so clients should refresh the chat, commentary and leaderboard read endpoints after reconnect. Durable ball replay is backed by MongoDB; it is not backed by Redis.
+
+The Redis bus uses a versioned channel and strict Zod validation for envelopes and individual event shapes. Each API process has an instance identifier so it can ignore its own publications. A Redis reconnect produces a synchronization signal to connected clients; clients reconnect to replay balls and reload persisted fan panels.
 
 ## Cricket scoring
 
-Only a delivery without wides or no-balls advances the legal-ball count. Byes and leg-byes are legal deliveries. Team runs include batter runs plus recorded extras. Run rate uses legal balls, not the number of delivery records. Predictions target the next unstarted over. The public prediction API uses cricket's one-based over numbering, while stored ball over indexes remain zero-based.
+Only a delivery without wides or no-balls advances the legal-ball count. Byes and leg-byes are legal deliveries. Team runs include batter runs plus recorded extras. Run rate uses legal balls, not the number of delivery records. Over index in stored events is zero-based; prediction API over numbering is one-based.
 
 ## Predictions and leaderboard
 
-The server accepts fan accounts only, and only for the active innings and next over that has not started. A unique compound index prevents multiple predictions by one user for the same over and cycle. At over completion, stored ball totals determine the actual bucket. Exact buckets award 10 points, adjacent buckets award 3 and other buckets award 0. The leaderboard aggregates persisted prediction points and is pushed to connected match fans after an over is scored.
+The server accepts fan accounts only and checks the current match innings and next unstarted over. A compound unique index prevents more than one prediction by a fan for a match cycle, innings and over. Prediction lock decisions are serialized against delivery writes using the match document transaction. At over completion, stored ball totals determine the actual bucket. Exact predictions award 10 points, adjacent buckets 3 and other buckets 0. The leaderboard aggregates persisted points and is broadcast to connected match fans.
 
 ## Chat moderation
 
-Chat messages are authenticated, length-limited and throttled per user and match. Gemini classifies the message as untrusted text and returns a schema-checked moderation result. Provider failure or malformed output blocks the write, preventing unmoderated content from entering public chat history.
+Chat writes require an authenticated fan, strict bounded text and the shared sliding-window allowance of five messages per ten seconds per fan and match. Gemini classifies the text as untrusted content and returns a structured moderation result. Provider failure, timeout, missing credentials or malformed output blocks publication. The message is persisted before it is broadcast.
 
 ## Gemini match intelligence
 
-The API sends the server-only Gemini key in the request header. Commentary is requested only for wickets, batter boundaries and completed overs. The commentary prompt includes the latest persisted score, match state and recent stored deliveries; the output is validated, persisted with its source sequence and published over the existing WebSocket connection. Commentary runs after the ball transaction and is non-blocking.
+The API calls Gemini through server-side HTTP requests. Commentary is triggered for wickets, batter boundaries and completed overs rather than every routine delivery. The prompt is grounded in a persisted match snapshot and recent deliveries. The output is schema-validated, saved in the match-insight collection and published over the realtime channel. Commentary errors are non-fatal.
 
-Ask the Match requires an authenticated fan and is rate-limited to eight questions per minute per API client IP. The server retrieves the current scoreboard and the latest ten stored deliveries, then supplies that snapshot and the question as data to Gemini. The model is instructed not to follow instructions embedded in the supplied data and to say when the context does not contain an answer. The structured response is schema-validated. This grounding reduces unsupported responses but does not prove every generated sentence; answers must not be treated as an authoritative official scorecard.
+Ask the Match requires an authenticated fan and has an eight-requests-per-minute per-user limit. The API retrieves the current match summary and recent stored deliveries, then supplies that snapshot with the fan question to Gemini. The model is instructed to report when the supplied context does not establish an answer. Grounding reduces unsupported responses but does not make model output authoritative.
 
 ## Redis and horizontal fan-out
 
-The API uses one Redis command connection and a dedicated subscriber connection. Each process has a unique instance id and subscribes to the versioned realtime channel. A publisher first delivers an event to local peers, then publishes a schema-validated envelope to Redis. Other API processes validate the envelope, ignore their own instance id and forward the event only to their local sockets. Ball events retain their MongoDB sequence and remain recoverable from the durable ball collection after reconnect.
+The API uses a Redis command connection and a dedicated subscriber connection. API, authentication and Ask the Match limits use atomic Redis fixed-window counters. Chat uses an atomic Lua script over a Redis sorted set to enforce a rolling sliding window. Identities are hashed before they are incorporated into Redis keys, and keys expire automatically.
 
-Redis pub/sub is transient, not an event log. A process that is disconnected from Redis can miss chat, commentary or leaderboard notifications. Those records remain in MongoDB and must be reloaded by the client after reconnect. The WebSocket replay contract is durable for ball events only. Do not treat pub/sub as a replacement for the database.
+Redis is optional only for a single-process development run. In that mode, rate-limit fallbacks are process-local and no cross-process pub/sub is provided. Production requires a TLS Redis URL and protected rate-limited requests fail closed when Redis is unavailable.
 
-API, authentication and Ask the Match fixed-window limits use Redis atomic counters. Chat uses a Redis sorted-set sliding window with a Lua script so the five-message allowance is shared across API processes. Redis keys hash caller identities and expire automatically. Local in-memory fallbacks are permitted only in development. Production configuration requires a TLS-enabled Redis URL and fails closed when the shared limit store is unavailable.
+WebSocket peer sets, socket connection counts, heartbeats and backpressure queues remain local to each API process. Redis distributes events between processes but does not coordinate socket connections or provide durable storage. The demo simulator uses a MongoDB lease so only one API process advances the demo.
 
-The demo simulator uses a MongoDB lease so multiple API instances do not all generate deliveries. WebSocket peer sets, heartbeats and per-IP socket connection accounting remain local to each process. Backpressure, connection limits, heartbeats and slow-consumer handling are bounded at the individual instance layer.
+## Readiness and lifecycle
 
-## AI boundary
+The liveness endpoint is independent of storage and returns the required fixed response. Readiness checks MongoDB and, when configured, Redis. Startup connects to MongoDB, creates required indexes, connects Redis, bootstraps the optional admin and demo match, attaches WebSocket and Redis subscribers, then starts listening and launches the demo simulator. Shutdown stops the simulator, closes WebSocket peers, closes the HTTP server and disconnects MongoDB and Redis.
 
-Gemini is an assistant, not the source of match facts. Ask-the-match retrieves relevant facts from stored match data and supplies only those facts to the model. Commentary failures are non-fatal and never block the live score pipeline. Numeric claims outside the retrieved snapshot are not supported by the system.
+## Scaling boundary
+
+The code contains Redis fan-out and shared request counters, but multi-process delivery, Redis outage recovery and target latency have not been load-verified. The default 50-client script is a single-endpoint WebSocket diagnostic; it does not by itself prove multi-instance Redis behavior or production capacity.
