@@ -67,3 +67,10 @@ The following were not established by this local verification:
 - Independent end-to-end evaluation of AI commentary and Ask the Match.
 
 Run the build, formatting check and a larger controlled load test before release. Repeat the relevant tests after any source, dependency, infrastructure or environment change.
+
+
+## Verification boundary after the final feature merges
+
+This report records the local baseline run from 2026-12-22. It predates the final CricketData/live-first integration and the completed-real-results dashboard addition. The results above therefore must not be presented as a fresh validation of those later changes.
+
+Before submission, update to the latest `main` and rerun `yarn typecheck`, `yarn test`, `yarn build` and `yarn format:check`. Also execute the provider-backed scenarios in [Test Plan](TEST_PLAN.md), including the completed-results section in both experience modes. Record the actual command output and date after the run; do not mark a check as passed based only on successful GitHub commits.
