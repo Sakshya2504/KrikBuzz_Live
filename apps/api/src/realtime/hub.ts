@@ -108,7 +108,7 @@ function sendJson(socket: WebSocket, payload: unknown): void {
   socket.send(JSON.stringify(payload));
 }
 
-function toBallEvent(ball: {
+export function toBallEvent(ball: {
   matchId: string;
   cycle: number;
   seq: number;
@@ -136,9 +136,24 @@ function toBallEvent(ball: {
   } | null;
   occurredAt: Date;
 }): BallEvent {
+  // Build the public event field by field so MongoDB metadata never leaks into the strict contract.
   return ballEventSchema.parse({
     type: "ball",
-    ...ball,
+    matchId: ball.matchId,
+    cycle: ball.cycle,
+    seq: ball.seq,
+    innings: ball.innings,
+    overIndex: ball.overIndex,
+    legalBallNumber: ball.legalBallNumber,
+    batter: ball.batter,
+    nonStriker: ball.nonStriker,
+    bowler: ball.bowler,
+    batterRuns: ball.batterRuns,
+    extras: ball.extras,
+    extraRuns: ball.extraRuns,
+    totalRuns: ball.totalRuns,
+    isLegalDelivery: ball.isLegalDelivery,
+    wicket: ball.wicket,
     occurredAt: ball.occurredAt.toISOString()
   });
 }

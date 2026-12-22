@@ -8,7 +8,7 @@
 - Added a persisted match-insight model and a commentary endpoint.
 - Added server-side Gemini commentary for wickets, boundaries and completed overs. Generation runs after the delivery transaction and cannot block the committed ball event.
 - Added an authenticated, rate-limited Ask the Match endpoint. Its prompt contains the current match summary and latest ten persisted deliveries, and its structured answer is validated before returning.
-- Added a focused test for the commentary trigger rules and an API test that verifies Ask the Match rejects unauthenticated callers.
+- Added tests for commentary trigger rules, non-negative demo cycle validation and strict WebSocket replay serialization, plus an API test that verifies Ask the Match rejects unauthenticated callers.
 - Updated architecture, security and setup documentation.
 
 ## Design decisions
