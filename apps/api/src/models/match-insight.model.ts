@@ -6,7 +6,7 @@ const matchInsightSchema = new Schema(
     kind: { type: String, enum: ["commentary"], required: true },
     content: { type: String, required: true, trim: true, minlength: 12, maxlength: 320 },
     sourceSeq: { type: Number, required: true, min: 1 },
-    innings: { type: Number, required: true, min: 1, max: 2 },
+    innings: { type: Number, required: true, min: 1, max: 4 },
     generatedAt: { type: Date, required: true, default: Date.now }
   },
   { timestamps: true, versionKey: false }
