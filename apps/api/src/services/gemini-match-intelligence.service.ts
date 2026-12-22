@@ -311,7 +311,7 @@ export async function scheduleExternalSnapshotCommentary(
     id: String(insight._id),
     matchId,
     text: insight.content,
-    sourceSeq: insight.sourceSeq,
+    sourceSeq,
     innings: insight.innings,
     createdAt: insight.generatedAt.toISOString()
   });
