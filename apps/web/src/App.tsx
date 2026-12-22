@@ -289,6 +289,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [externalMatches, setExternalMatches] = useState<ExternalCricketMatch[]>([]);
   const [selectedExternalMatchId, setSelectedExternalMatchId] = useState("");
+  const [experienceMode, setExperienceMode] = useState<"auto" | "demo">("auto");
   const [externalLastUpdatedAt, setExternalLastUpdatedAt] = useState<string | null>(null);
   const [externalFeedStale, setExternalFeedStale] = useState(false);
   const [externalFeedLoading, setExternalFeedLoading] = useState(true);
@@ -312,6 +313,13 @@ export default function App() {
   const externalLastSeqRef = useRef(0);
   const lastSeqRef = useRef(0);
 
+  const liveExternalMatches = externalMatches.filter(
+    (item) => item.internalMatchId && externalMatchState(item) === "LIVE"
+  );
+  const hasLiveExternalMatches = !externalFeedError && liveExternalMatches.length > 0;
+  const showLiveMode = experienceMode === "auto" && hasLiveExternalMatches;
+  const showDemoMode = experienceMode === "demo" || (!externalFeedLoading && !showLiveMode);
+
   useEffect(() => {
     let active = true;
     let timer: number | undefined;
@@ -328,9 +336,9 @@ export default function App() {
         setExternalFeedError("");
         setSelectedExternalMatchId((current) => {
           if (result.matches.some((item) => item.id === current)) return current;
-          return result.matches.find((item) => externalMatchState(item) === "LIVE")?.id
-            ?? result.matches[0]?.id
-            ?? "";
+          return result.matches.find(
+            (item) => item.internalMatchId && externalMatchState(item) === "LIVE"
+          )?.id ?? result.matches[0]?.id ?? "";
         });
       } catch (error) {
         if (!active) return;
@@ -730,7 +738,10 @@ export default function App() {
   }
 
   const selectedExternalMatch =
-    externalMatches.find((item) => item.id === selectedExternalMatchId) ?? externalMatches[0] ?? null;
+    externalMatches.find((item) => item.id === selectedExternalMatchId) ??
+    liveExternalMatches[0] ??
+    externalMatches[0] ??
+    null;
   const externalFeatureMatchId = selectedExternalMatch?.internalMatchId ?? "";
 
   useEffect(() => {
@@ -918,9 +929,15 @@ export default function App() {
         </div>
 
         <div className="topbar-actions">
-          <div className={"connection-pill " + (socketState === "live" ? "connection-live" : "")} role="status" aria-live="polite">
+          <div className={"connection-pill " + (showLiveMode || socketState === "live" ? "connection-live" : "")} role="status" aria-live="polite">
             <span className="connection-dot" />
-            {socketState === "live" ? "DEMO SYNC" : socketState === "offline" ? "DEMO OFFLINE" : "DEMO CONNECTING"}
+            {showLiveMode
+              ? "CRICKETDATA MODE"
+              : socketState === "live"
+                ? "DEMO SYNC"
+                : socketState === "offline"
+                  ? "DEMO OFFLINE"
+                  : "DEMO CONNECTING"}
           </div>
           {user ? (
             <button className="account-button" type="button" onClick={() => {
@@ -949,19 +966,54 @@ export default function App() {
             <p className="welcome-subtitle">Your front-row seat to every run, wicket and turning point.</p>
           </div>
           <div className="welcome-meta">
-            <span className="meta-label">MATCH CENTRE</span>
-            <strong>{String(externalMatches.length).padStart(2, "0")} <span>/ MATCHES</span></strong>
-            <span className="meta-caption">CRICKETDATA FEED</span>
+            <span className="meta-label">{showLiveMode ? "LIVE MATCH CENTRE" : "MATCH CENTRE"}</span>
+            <strong>
+              {showLiveMode
+                ? String(liveExternalMatches.length).padStart(2, "0")
+                : "DEMO"}
+              <span>{showLiveMode ? " / LIVE" : " MODE"}</span>
+            </strong>
+            <span className="meta-caption">
+              {showLiveMode
+                ? "CRICKETDATA PROVIDER"
+                : externalFeedLoading
+                  ? "CHECKING LIVE FIXTURES"
+                  : hasLiveExternalMatches
+                    ? "OPTIONAL DEMO PREVIEW"
+                    : externalFeedError
+                      ? "LIVE FEED UNAVAILABLE"
+                      : "NO ACTIVE LIVE MATCH"}
+            </span>
+            {hasLiveExternalMatches && (
+              <button
+                className="experience-mode-button"
+                type="button"
+                onClick={() => {
+                  if (showLiveMode) {
+                    setExperienceMode("demo");
+                  } else {
+                    const nextLiveMatch = liveExternalMatches[0];
+                    if (nextLiveMatch) setSelectedExternalMatchId(nextLiveMatch.id);
+                    setExperienceMode("auto");
+                  }
+                }}
+              >
+                {showLiveMode ? "TRY DEMO MODE" : "BACK TO LIVE MODE"}
+                <span>↗</span>
+              </button>
+            )}
           </div>
         </section>
 
+        {showLiveMode && (
+          <>
         <section className="external-feed-section" aria-labelledby="external-feed-title">
           <div className="external-feed-heading">
             <div>
               <p className="section-label">REAL-WORLD CRICKET · CRICKETDATA FEED</p>
               <h2 id="external-feed-title">Live match selector</h2>
               <p className="external-feed-subtitle">
-                Choose a real match. Its chat, Ask the Match, leaderboard and AI score updates are connected below; ball tracking and over predictions remain on the demo until verified delivery data is available.
+                Choose a real match and follow its score, fan conversation and AI match context. Verified delivery tracking and over predictions activate automatically when the provider's delivery feed is connected.
               </p>
             </div>
             <div className="external-feed-actions">
@@ -1346,6 +1398,8 @@ export default function App() {
             </div>
           </section>
         )}
+          </>
+        )}
 
         {notice && (
           <div className="notice-banner" role="status">
@@ -1354,24 +1408,30 @@ export default function App() {
           </div>
         )}
 
-        {loading ? (
+        {(!showLiveMode && (loading || (!showDemoMode && externalFeedLoading))) ? (
           <section className="loading-card" aria-live="polite">
             <div className="loading-orbit" />
-            <p>Connecting to the live match engine…</p>
+            <p>{externalFeedLoading && !showLiveMode ? "Checking for an active real match…" : "Connecting to the demo match engine…"}</p>
           </section>
-        ) : apiState === "offline" || !match ? (
+        ) : !showLiveMode && (apiState === "offline" || !match) ? (
           <section className="error-card" role="alert">
             <span className="error-icon">!</span>
             <h2>Match centre unavailable</h2>
             <p>{notice || "The API is not responding. Start the API and database, then refresh this page."}</p>
             <button className="button-primary" type="button" onClick={() => window.location.reload()}>TRY AGAIN <span>↻</span></button>
           </section>
-        ) : (
+        ) : showDemoMode && match ? (
           <>
             <div className="demo-mode-banner">
-              <span>DEMO ARENA</span>
+              <span>{experienceMode === "demo" ? "OPTIONAL DEMO MODE" : "AUTOMATIC DEMO FALLBACK"}</span>
               <strong>Simulator-powered practice match</strong>
-              <small>This separate match powers the ball tracker, predictions, leaderboard and AI demo features.</small>
+              <small>
+                {experienceMode === "demo"
+                  ? "You switched to the simulator to explore ball tracking, predictions, chat and AI features. Real-match data remains separate."
+                  : externalFeedError
+                    ? "The live cricket provider is unavailable. The simulator is active so the match centre remains demonstrable."
+                    : "No active external live match is available right now. The simulator is active until a real match appears."}
+              </small>
             </div>
             <section className="match-card demo-match-card" aria-labelledby="match-title">
               <div className="match-card-top">
@@ -1698,7 +1758,7 @@ export default function App() {
               </aside>
             </div>
           </>
-        )}
+        ) : null}
       </main>
 
       <footer className="app-footer">
