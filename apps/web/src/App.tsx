@@ -238,7 +238,7 @@ function externalMatchState(match: ExternalCricketMatch): "LIVE" | "UPCOMING" | 
   if (match.matchEnded === true) return "COMPLETED";
 
   const status = (match.status ?? "").toLowerCase();
-  if (/won|draw|tie|no result|complete|abandoned|cancelled/.test(status)) return "COMPLETED";
+  if (/won|draw|tie|no result|match ended|match finished|complete|abandoned|cancelled/.test(status)) return "COMPLETED";
   if (match.matchStarted === true || /live|in progress|innings|batting|day \d/.test(status)) return "LIVE";
   return "UPCOMING";
 }
