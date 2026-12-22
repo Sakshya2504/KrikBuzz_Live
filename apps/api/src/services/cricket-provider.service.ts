@@ -83,11 +83,6 @@ export interface LiveCricketSnapshot {
   matches: LiveCricketMatch[];
 }
 
-interface NormalizedProviderMatch {
-  provider: LiveCricketMatch;
-  internalMatchId: string | null;
-}
-
 let cache: ProviderCache | undefined;
 let refreshPromise: Promise<ProviderCache> | undefined;
 
@@ -237,7 +232,7 @@ async function persistProviderMatches(matches: LiveCricketMatch[], fetchedAt: Da
       existing.title !== providerMatch.name ||
       existing.teams.some((team, index) => team.name !== teams[index]?.name);
 
-    const latestSeq = changed ? (existing?.latestSeq ?? 0) + 1 : existing.latestSeq;
+    const latestSeq = changed ? (existing?.latestSeq ?? 0) + 1 : (existing?.latestSeq ?? 0);
 
     await MatchModel.updateOne(
       { _id: internalMatchId },
@@ -274,7 +269,16 @@ async function persistProviderMatches(matches: LiveCricketMatch[], fetchedAt: Da
       { upsert: true }
     );
 
-    if (changed && latestSeq > 0) {
+    const oldOvers = existing?.score.legalBalls ?? 0;
+    const crossedOver = Math.floor(snapshot.legalBalls / 6) > Math.floor(oldOvers / 6);
+    const addedWicket = snapshot.wickets > (existing?.score.wickets ?? 0);
+    const changedInnings = snapshot.innings !== (existing?.innings ?? snapshot.innings);
+    const shouldGenerateSnapshotNote =
+      statusFromProvider(providerMatch) === "live" &&
+      providerMatch.score.length > 0 &&
+      ( !existing || crossedOver || addedWicket || changedInnings );
+
+    if (changed && shouldGenerateSnapshotNote && latestSeq > 0) {
       void scheduleExternalSnapshotCommentary(internalMatchId, latestSeq).catch((error: unknown) => {
         logger.warn(
           {
