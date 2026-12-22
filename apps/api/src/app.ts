@@ -4,14 +4,16 @@ import { rateLimit } from "express-rate-limit";
 import helmet from "helmet";
 import pinoHttp from "pino-http";
 import { env } from "./config/env.js";
+import { AppError } from "./lib/app-error.js";
 import { logger } from "./lib/logger.js";
 import { errorHandler } from "./middleware/error-handler.js";
 import { notFoundHandler } from "./middleware/not-found.js";
+import { authRouter } from "./routes/auth.routes.js";
 import { healthRouter } from "./routes/health.routes.js";
+import { matchesRouter } from "./routes/matches.routes.js";
 
 export const app = express();
 
-// Only trust forwarded client addresses from explicitly configured proxy hops.
 app.disable("x-powered-by");
 if (env.TRUST_PROXY_HOPS > 0) {
   app.set("trust proxy", env.TRUST_PROXY_HOPS);
@@ -21,13 +23,13 @@ app.use(helmet());
 app.use(
   cors({
     origin(origin, callback) {
-      // Non-browser tools may omit Origin. Browser origins must be allowlisted.
+      // Tools without an Origin header are accepted. Browser origins must be allowlisted.
       if (!origin || env.corsOrigins.includes(origin)) {
         callback(null, true);
         return;
       }
 
-      callback(new Error("Origin is not allowed by the CORS policy."));
+      callback(new AppError(403, "ORIGIN_NOT_ALLOWED", "This origin is not allowed."));
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
@@ -55,5 +57,7 @@ const apiRateLimiter = rateLimit({
 
 app.use("/api", apiRateLimiter);
 app.use("/api", healthRouter);
+app.use("/api/auth", authRouter);
+app.use("/api/matches", matchesRouter);
 app.use(notFoundHandler);
 app.use(errorHandler);

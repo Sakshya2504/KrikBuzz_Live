@@ -1,30 +1,38 @@
 # Security baseline
 
-## Controls established in the foundation
+## Controls currently implemented
 
 - CORS uses an explicit origin allowlist.
 - Helmet supplies secure HTTP response headers.
-- JSON request bodies have a small fixed size limit.
-- A global API rate limit protects the initial API surface.
+- JSON request bodies have a 32 KB limit.
+- A global API rate limit and an authentication-specific rate limit protect the API.
 - Environment variables are parsed and validated at startup.
 - Express framework fingerprinting is disabled.
-- Errors use a centralized handler and do not expose stack traces to clients.
-- MongoDB is published only on the local loopback interface in Docker Compose.
-- Secrets and local environment files are excluded from Git.
+- Errors use centralized responses and do not expose stack traces to clients.
+- Passwords are hashed with bcrypt and are not selected in normal user queries.
+- JWTs pin the HS256 algorithm, issuer and audience, expire after one hour, and contain no caller-controlled role.
+- Authenticated requests reload the user and role from MongoDB, so role changes take effect immediately.
+- Public signup strictly validates fields and always assigns the fan role.
+- Admin provisioning is controlled by server-side environment credentials.
+- Match sequence allocation, score mutation and ball insertion use one MongoDB transaction.
+- Unique database indexes protect email uniqueness and per-match ball sequence uniqueness.
+- The local MongoDB development port is bound to loopback only.
+- Local environment files and secrets are excluded from Git.
 
-## Controls required in later segments
+## Controls planned for later segments
 
-- Password hashing with a modern adaptive password hash.
-- Short-lived access tokens, refresh token rotation and secure token storage.
-- Server-side role enforcement and ownership checks.
-- Query validation, database indexes and bounded pagination.
-- Atomic per-match sequence allocation and idempotent ball writes.
-- WebSocket origin checks, authentication, message validation, connection quotas and heartbeat handling.
+- Authenticated WebSocket handshakes, strict origin checks, message validation, per-user connection limits and heartbeat handling.
 - Prediction locks enforced with server time and database constraints.
 - Chat rate limits by authenticated user and match, plus moderation timeouts and safe fallback behavior.
 - Gemini key confinement to the server, output validation, prompt-injection resistance and strict data grounding.
-- Production HTTPS, managed secrets, backups, dependency scanning and monitoring.
+- Redis-backed distributed rate limits and WebSocket fan-out for multiple API instances.
+- Production HTTPS, managed secrets, backups, dependency scanning, audit trails and monitoring.
+- A production session strategy with token revocation or refresh-token rotation if long-lived sessions are required.
 
-## Operational note
+## Important operational notes
 
-The local MongoDB credentials in `.env.example` are predictable by design and are not production credentials. Replace them before creating any shared environment.
+The development MongoDB service is intentionally unauthenticated and must remain bound to loopback. Do not expose it to a network. Use authenticated TLS-enabled MongoDB in production.
+
+The example JWT secret is for local development only. Production startup rejects that exact value and requires a unique secret. Use a secret manager in shared environments.
+
+Security controls reduce risk but cannot guarantee that software is completely free of vulnerabilities.

@@ -6,10 +6,10 @@
   "engines": { "node": ">=22.0.0" },
   "workspaces": ["apps/*", "packages/*"],
   "scripts": {
-    "dev": "concurrently -k -n API,WEB -c cyan,magenta \"yarn workspace @krikbuzz/api dev\" \"yarn workspace @krikbuzz/web dev\"",
+    "dev": "yarn workspace @krikbuzz/contracts build && concurrently -k -n API,WEB -c cyan,magenta \"yarn workspace @krikbuzz/api dev\" \"yarn workspace @krikbuzz/web dev\"",
     "build": "yarn workspace @krikbuzz/contracts build && yarn workspace @krikbuzz/api build && yarn workspace @krikbuzz/web build",
-    "typecheck": "yarn workspace @krikbuzz/contracts typecheck && yarn workspace @krikbuzz/api typecheck && yarn workspace @krikbuzz/web typecheck",
-    "test": "yarn workspace @krikbuzz/api test",
+    "typecheck": "yarn workspace @krikbuzz/contracts build && yarn workspace @krikbuzz/api typecheck && yarn workspace @krikbuzz/web typecheck",
+    "test": "yarn workspace @krikbuzz/contracts build && yarn workspace @krikbuzz/api test",
     "format": "prettier . --write",
     "format:check": "prettier . --check"
   },
