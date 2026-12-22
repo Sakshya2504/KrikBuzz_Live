@@ -961,7 +961,162 @@ export default function App() {
               <span>{selectedExternalMatch.matchType?.toUpperCase() ?? "CRICKET"} · {selectedExternalMatch.status ?? "Status unavailable"}</span>
               <span>{externalFeedStale ? "SHOWING LAST CACHED DATA" : "PROVIDER DATA SNAPSHOT"}</span>
             </div>
-            <p className="external-live-disclaimer">This external feed provides score snapshots, not verified delivery-by-delivery events. Fan predictions and ball tracker below belong to the demo arena.</p>
+            <p className="external-live-disclaimer">This provider feed supplies score snapshots. Match chat, Ask the Match, leaderboard and AI match-state notes are linked to this real match; delivery tracking and over predictions remain in the demo arena until verified ball-by-ball data is licensed and integrated.</p>
+          </section>
+        )}
+
+        {selectedExternalMatch?.internalMatchId && (
+          <section className="external-fan-zone" aria-labelledby="external-fan-zone-title">
+            <div className="external-fan-zone-heading">
+              <div>
+                <p className="section-label">REAL MATCH · FAN EXPERIENCE</p>
+                <h2 id="external-fan-zone-title">Join this match</h2>
+                <p>Chat, ask match questions and follow this match's community leaderboard.</p>
+              </div>
+              <span className="external-match-context">{selectedExternalMatch.name}</span>
+            </div>
+
+            {externalFanError && <div className="external-fan-error" role="status">{externalFanError}</div>}
+
+            <div className="external-fan-grid">
+              <section className="external-fan-panel">
+                <div className="chat-heading">
+                  <div>
+                    <p className="section-label">MATCH-SPECIFIC DISCUSSION</p>
+                    <h3>Fan conversation</h3>
+                  </div>
+                  <span className="online-count"><i /> {externalChat.length} MESSAGES</span>
+                </div>
+                <div className="chat-list external-chat-list" aria-live="polite" aria-relevant="additions">
+                  {externalChat.length > 0 ? externalChat.slice(-14).map((message) => (
+                    <article className="chat-message" key={message.id}>
+                      <span className="chat-avatar">{initials(message.userName)}</span>
+                      <div className="chat-message-body">
+                        <div className="chat-message-meta">
+                          <strong>{message.userName}</strong>
+                          <time>{formatTime(message.createdAt)}</time>
+                        </div>
+                        <p>{message.text}</p>
+                      </div>
+                    </article>
+                  )) : (
+                    <div className="chat-empty"><span>✦</span><p>Be the first to start this match's conversation.</p></div>
+                  )}
+                </div>
+                <form className="chat-form" onSubmit={submitExternalChat}>
+                  <label className="visually-hidden" htmlFor="external-chat-input">Write a message for this match</label>
+                  <input
+                    id="external-chat-input"
+                    value={externalChatText}
+                    onChange={(event) => setExternalChatText(event.target.value)}
+                    maxLength={400}
+                    placeholder={user ? "Share your match reaction…" : "Sign in to join the crowd"}
+                    disabled={!user || externalChatBusy}
+                  />
+                  <button type="submit" aria-label="Send match message" disabled={!user || externalChatBusy || !externalChatText.trim()}>
+                    {externalChatBusy ? "…" : "↑"}
+                  </button>
+                </form>
+                <p className="microcopy">Messages are scoped to this match and checked by Gemini moderation.</p>
+              </section>
+
+              <section className="external-fan-panel">
+                <div className="chat-heading">
+                  <div>
+                    <p className="section-label">GROUNDED IN PROVIDER SCORE DATA</p>
+                    <h3>Ask this match</h3>
+                  </div>
+                  <span className="ai-live-tag">GEMINI</span>
+                </div>
+                <p className="external-ask-description">Ask about the supplied teams, score, wickets, overs or match status. The current free score feed does not include verified delivery detail.</p>
+                <form className="ask-form" onSubmit={submitExternalQuestion}>
+                  <label className="visually-hidden" htmlFor="external-ask-input">Ask a question about this real match</label>
+                  <textarea
+                    id="external-ask-input"
+                    value={externalQuestion}
+                    onChange={(event) => setExternalQuestion(event.target.value)}
+                    maxLength={500}
+                    minLength={8}
+                    rows={3}
+                    placeholder="Summarise the current match situation."
+                    disabled={!user || externalAskBusy}
+                  />
+                  <button className="button-primary full-button" type="submit" disabled={!user || externalAskBusy || externalQuestion.trim().length < 8}>
+                    {externalAskBusy ? "THINKING…" : "ASK ABOUT THIS MATCH"} <span>✧</span>
+                  </button>
+                </form>
+                {externalAnswer && (
+                  <div className="answer-card" aria-live="polite">
+                    <span className="answer-label">MATCH ANSWER <b>· SNAPSHOT #{externalAnswerSeq}</b></span>
+                    <p>{externalAnswer}</p>
+                  </div>
+                )}
+                {!user && <p className="microcopy">Sign in to ask this match a question.</p>}
+              </section>
+            </div>
+
+            <div className="external-fan-grid external-fan-grid-lower">
+              <section className="external-fan-panel">
+                <div className="leaderboard-heading">
+                  <div>
+                    <p className="section-label">THIS MATCH ONLY</p>
+                    <h3>Fan leaderboard</h3>
+                  </div>
+                  <span className="leaderboard-crown">♛</span>
+                </div>
+                {externalLeaderboard.length > 0 ? (
+                  <div className="leaderboard-list">
+                    {externalLeaderboard.slice(0, 8).map((entry, index) => (
+                      <div className="leaderboard-row" key={entry.userId}>
+                        <span className={"leader-rank " + (index === 0 ? "rank-first" : "")}>{String(index + 1).padStart(2, "0")}</span>
+                        <span className="leader-avatar">{initials(entry.name)}</span>
+                        <strong>{entry.name}</strong>
+                        <span className="leader-points">{entry.points} <small>PTS</small></span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="leaderboard-empty">The real-match leaderboard will populate once verified delivery data enables scored prediction rounds.</p>
+                )}
+              </section>
+
+              <section className="external-fan-panel">
+                <div className="commentary-heading">
+                  <div>
+                    <p className="section-label">SCORE-SNAPSHOT CONTEXT</p>
+                    <h3>AI match updates</h3>
+                  </div>
+                  <span className="ai-live-tag">GEMINI</span>
+                </div>
+                {externalCommentary.length > 0 ? (
+                  <div className="commentary-list" aria-live="polite">
+                    {[...externalCommentary].reverse().slice(0, 6).map((item) => (
+                      <article className="commentary-item" key={item.id}>
+                        <span className="commentary-spark">✧</span>
+                        <div>
+                          <p>{item.text}</p>
+                          <span>INNINGS {item.innings} · SNAPSHOT #{item.sourceSeq}</span>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="commentary-empty">
+                    <span>✧</span>
+                    <p>AI match-state notes appear after meaningful score changes.</p>
+                    <small>Requires GEMINI_API_KEY and GEMINI_MODEL on the API server.</small>
+                  </div>
+                )}
+              </section>
+            </div>
+
+            <div className="external-feature-limit">
+              <div>
+                <strong>Ball tracker and over predictions are safely locked for this match.</strong>
+                <span>The currentMatches API supplies score snapshots, not verified deliveries. We will enable these features only after the provider's Fantasy Ball-by-Ball feed is configured and validated.</span>
+              </div>
+              <span className="external-feature-lock">VERIFIED BALL FEED REQUIRED</span>
+            </div>
           </section>
         )}
 
