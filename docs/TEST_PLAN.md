@@ -67,26 +67,25 @@ Set a valid `GEMINI_API_KEY` locally. Never commit the root `.env` or paste the 
 
 ## 4. Start the API and web client on Windows
 
-The verified workstation used an explicit root dotenv path for the API workspace. Start the API in one PowerShell terminal:
+From the repository root, start both applications with the normal project command:
 
 ```powershell
-cd S:\Hackathon\KrikBuzz_Live
-$env:Path = "$env:APPDATA\npm;$env:Path"
-$env:DOTENV_CONFIG_PATH = (Resolve-Path ".env").Path
+yarn dev
+```
+
+The root command builds shared contracts and starts the API and web client. The API resolves the root `.env` file relative to its module, so this setup does not require a manually configured `DOTENV_CONFIG_PATH`.
+
+For isolated troubleshooting, use two PowerShell terminals, both opened at the repository root:
+
+```powershell
 yarn workspace @krikbuzz/api dev
 ```
 
-Start the web client in a second terminal:
-
 ```powershell
-cd S:\Hackathon\KrikBuzz_Live
-$env:Path = "$env:APPDATA\npm;$env:Path"
 yarn workspace @krikbuzz/web dev
 ```
 
-Open `http://localhost:5173`. API base address: `http://localhost:4000`.
-
-The PATH prepend is a workstation-specific workaround for the Windows Yarn shim used during this session; omit it when Yarn already resolves correctly.
+Open `http://localhost:5173`. API base address: `http://localhost:4000`. Keep both terminals open during browser tests. Do not commit `.env` or paste API keys into test output.
 
 ## 5. API smoke checks
 
@@ -156,7 +155,20 @@ yarn workspace @krikbuzz/api load:ws
 
 The recorded run connected 5/5 clients for 10 seconds and received 25 events, with zero sequence gaps, duplicates or client errors. Event-age measurements were p50 3 ms, p95 4 ms and max 4 ms. These figures are specific to that local run; event age is not pure network transit latency.
 
-## 9. Captured execution summary
+## 9. Real-match feed and experience-mode checks
+
+These checks require `CRICKET_API_ENABLED=true` and a valid server-side `CRICKET_API_KEY`. The provider's current-match feed is cached; the returned data may therefore be older than the provider's latest score.
+
+1. Call `GET /api/cricket/live` and verify the response source, `lastUpdatedAt`, `stale`, cache TTL, quota information and normalized match fields.
+2. Verify a live fixture, an upcoming fixture and a completed fixture are classified consistently with the provider's `matchEnded` and status fields.
+3. Confirm that the completed-real-results section shows provider-returned teams, scores and result status where those fields are available.
+4. Switch between Live and Demo modes. Confirm the completed-real-results section remains visible in both modes and demo-generated data is never presented as a real match.
+5. Simulate a provider refresh failure after a successful fetch and verify that the last cached feed is clearly marked stale.
+6. Verify that matches without verified delivery records keep real-match ball tracking and over predictions locked.
+
+Do not enable paid Fantasy endpoints for this test unless the account plan, endpoint and per-call billing have been reviewed. Never manufacture ball events from score snapshots.
+
+## 10. Captured execution summary
 
 | Check | Recorded status |
 | --- | --- |
