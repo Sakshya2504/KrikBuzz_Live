@@ -27,6 +27,8 @@ interface GeminiResponse {
 
 interface MatchContext {
   matchId: string;
+  source: "demo" | "cricketdata";
+  ballByBallAvailable: boolean;
   title: string;
   format: string;
   status: string;
@@ -38,7 +40,7 @@ interface MatchContext {
     wickets: number;
     overs: string;
     runRate: number;
-    extras: number;
+    extras: number | null;
   };
   latestSeq: number;
   recentDeliveries: Array<{
@@ -89,6 +91,8 @@ async function getMatchContext(matchId: string): Promise<MatchContext> {
 
   return {
     matchId: match._id,
+    source: match.source === "cricketdata" ? "cricketdata" : "demo",
+    ballByBallAvailable: match.source === "cricketdata" ? match.hasBallByBall : true,
     title: match.title,
     format: match.format,
     status: match.status,
@@ -100,7 +104,7 @@ async function getMatchContext(matchId: string): Promise<MatchContext> {
       wickets: match.score.wickets,
       overs: formatOvers(match.score.legalBalls),
       runRate: match.score.runRate,
-      extras: match.score.extras
+      extras: match.source === "cricketdata" ? null : match.score.extras
     },
     latestSeq: match.latestSeq,
     recentDeliveries: recent.reverse().map((ball) => ({
@@ -255,6 +259,59 @@ export function scheduleBallCommentary(event: BallEvent): void {
       },
       "Live commentary generation was skipped"
     );
+  });
+}
+
+
+
+/**
+ * Creates one AI match-state note after a provider score snapshot materially changes.
+ * This is intentionally a score-context summary, not invented ball-by-ball commentary.
+ */
+export async function scheduleExternalSnapshotCommentary(
+  matchId: string,
+  sourceSeq: number
+): Promise<void> {
+  if (!env.GEMINI_API_KEY || !env.GEMINI_MODEL) return;
+
+  const match = await MatchModel.findById(matchId).select("source latestSeq innings").lean();
+  if (!match || match.source !== "cricketdata" || match.latestSeq !== sourceSeq) return;
+
+  const alreadyGenerated = await MatchInsightModel.exists({
+    matchId,
+    kind: "commentary",
+    sourceSeq
+  });
+  if (alreadyGenerated) return;
+
+  const context = await getMatchContext(matchId);
+  if (context.latestSeq !== sourceSeq || context.source !== "cricketdata") return;
+
+  const result = await generateJson(
+    JSON.stringify({
+      task: "Write one concise match-state update based only on this provider score snapshot. This feed does not contain verified delivery-by-delivery data. Do not claim that a boundary, wicket, or specific delivery just happened. Mention only the supplied teams, score, wickets, overs, match status, and any clearly supported change. If there is not enough context for a useful update, return a neutral status line.",
+      matchContext: context
+    }),
+    commentarySchema,
+    140
+  );
+
+  const insight = await MatchInsightModel.create({
+    matchId,
+    kind: "commentary",
+    content: result.commentary,
+    sourceSeq,
+    innings: context.innings,
+    generatedAt: new Date()
+  });
+
+  publishCommentary({
+    id: String(insight._id),
+    matchId,
+    text: insight.content,
+    sourceSeq: insight.sourceSeq,
+    innings: insight.innings,
+    createdAt: insight.generatedAt.toISOString()
   });
 }
 
