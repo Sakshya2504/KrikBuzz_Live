@@ -36,6 +36,38 @@ interface MatchSummary {
   startedAt: string | null;
 }
 
+
+interface ExternalScore {
+  runs: number | null;
+  wickets: number | null;
+  overs: string | null;
+  inning: string | null;
+}
+
+interface ExternalCricketMatch {
+  id: string;
+  name: string;
+  matchType: string | null;
+  status: string | null;
+  venue: string | null;
+  date: string | null;
+  dateTimeGMT: string | null;
+  teams: string[];
+  teamInfo: Array<{ name: string | null; shortName: string | null; image: string | null }>;
+  score: ExternalScore[];
+  matchStarted: boolean | null;
+  matchEnded: boolean | null;
+}
+
+interface ExternalFeedResponse {
+  source: "cricketdata.org";
+  lastUpdatedAt: string;
+  stale: boolean;
+  cacheTtlMs: number;
+  quota: { hitsToday: number | null; hitsLimit: number | null };
+  matches: ExternalCricketMatch[];
+}
+
 interface BallEvent {
   type: "ball";
   matchId: string;
@@ -184,6 +216,34 @@ function initials(name: string): string {
     .join("");
 }
 
+
+function externalMatchState(match: ExternalCricketMatch): "LIVE" | "UPCOMING" | "COMPLETED" {
+  if (match.matchEnded === true) return "COMPLETED";
+  if (match.matchStarted === true) return "LIVE";
+
+  const status = (match.status ?? "").toLowerCase();
+  if (/won|draw|stumps|complete|result|abandoned/.test(status)) return "COMPLETED";
+  if (/live|in progress|innings|batting|day \\d/.test(status)) return "LIVE";
+  return "UPCOMING";
+}
+
+function externalScoreLabel(score: ExternalScore): string {
+  if (score.runs === null) return "Score pending";
+  return score.wickets === null ? String(score.runs) : String(score.runs) + "/" + String(score.wickets);
+}
+
+function providerUpdatedLabel(value: string | null): string {
+  if (!value) return "Update time unavailable";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Update time unavailable";
+  return "Updated " + new Intl.DateTimeFormat(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+    day: "2-digit",
+    month: "short"
+  }).format(date);
+}
+
 export default function App() {
   const [apiState, setApiState] = useState<ApiState>("checking");
   const [socketState, setSocketState] = useState<SocketState>("connecting");
@@ -212,7 +272,46 @@ export default function App() {
   const [predictionBusy, setPredictionBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
+  const [externalMatches, setExternalMatches] = useState<ExternalCricketMatch[]>([]);
+  const [selectedExternalMatchId, setSelectedExternalMatchId] = useState("");
+  const [externalLastUpdatedAt, setExternalLastUpdatedAt] = useState<string | null>(null);
+  const [externalFeedStale, setExternalFeedStale] = useState(false);
+  const [externalFeedLoading, setExternalFeedLoading] = useState(true);
+  const [externalFeedError, setExternalFeedError] = useState("");
+  const [providerRefreshNonce, setProviderRefreshNonce] = useState(0);
   const lastSeqRef = useRef(0);
+
+  useEffect(() => {
+    let active = true;
+    let timer: number | undefined;
+
+    async function loadExternalMatches() {
+      try {
+        const result = await apiRequest<ExternalFeedResponse>("/api/cricket/live");
+        if (!active) return;
+        setExternalMatches(result.matches);
+        setExternalLastUpdatedAt(result.lastUpdatedAt);
+        setExternalFeedStale(result.stale);
+        setExternalFeedError("");
+        setSelectedExternalMatchId((current) =>
+          result.matches.some((item) => item.id === current) ? current : result.matches[0]?.id ?? ""
+        );
+      } catch (error) {
+        if (!active) return;
+        setExternalFeedError(error instanceof Error ? error.message : "The external cricket feed is unavailable.");
+      } finally {
+        if (active) setExternalFeedLoading(false);
+      }
+    }
+
+    void loadExternalMatches();
+    timer = window.setInterval(() => void loadExternalMatches(), 90_000);
+
+    return () => {
+      active = false;
+      if (timer !== undefined) window.clearInterval(timer);
+    };
+  }, [providerRefreshNonce]);
 
   useEffect(() => {
     let active = true;
@@ -517,6 +616,8 @@ export default function App() {
     }
   }
 
+  const selectedExternalMatch =
+    externalMatches.find((item) => item.id === selectedExternalMatchId) ?? externalMatches[0] ?? null;
   const battingTeam = match?.teams[match.battingTeamIndex];
   const bowlingTeam = match?.teams[1 - match.battingTeamIndex];
   const latestBall = match
@@ -588,6 +689,104 @@ export default function App() {
             <strong>01 <span>/ 01</span></strong>
             <span className="meta-caption">LIVE DEMO ARENA</span>
           </div>
+        </section>
+
+        <section className="external-feed-section" aria-labelledby="external-feed-title">
+          <div className="external-feed-heading">
+            <div>
+              <p className="section-label">REAL-WORLD CRICKET · CRICKETDATA FEED</p>
+              <h2 id="external-feed-title">Live match selector</h2>
+              <p className="external-feed-subtitle">
+                Choose a match to view the provider's latest score snapshot. Fan predictions and ball-by-ball features remain on the demo arena below.
+              </p>
+            </div>
+            <div className="external-feed-actions">
+              <span className={"external-feed-status " + (externalFeedError ? "feed-unavailable" : externalFeedStale ? "feed-stale" : "feed-available")}>
+                <i /> {externalFeedError ? "FEED UNAVAILABLE" : externalFeedStale ? "CACHED DATA" : "PROVIDER CONNECTED"}
+              </span>
+              <button className="external-refresh-button" type="button" onClick={() => setProviderRefreshNonce((value) => value + 1)}>
+                REFRESH <span>↻</span>
+              </button>
+              <small>{providerUpdatedLabel(externalLastUpdatedAt)}</small>
+            </div>
+          </div>
+
+          {externalFeedLoading ? (
+            <div className="external-feed-message">Loading current matches from the cricket provider…</div>
+          ) : externalMatches.length === 0 ? (
+            <div className="external-feed-message">
+              {externalFeedError
+                ? externalFeedError
+                : "The provider returned no current matches. The demo arena below is still available."}
+            </div>
+          ) : (
+            <div className="external-match-layout">
+              <div className="external-match-list" aria-label="Available external cricket matches">
+                {externalMatches.map((item) => {
+                  const state = externalMatchState(item);
+                  const isSelected = selectedExternalMatch?.id === item.id;
+                  return (
+                    <button
+                      className={"external-match-option " + (isSelected ? "external-match-selected" : "")}
+                      type="button"
+                      key={item.id}
+                      aria-pressed={isSelected}
+                      onClick={() => setSelectedExternalMatchId(item.id)}
+                    >
+                      <span className={"external-state-tag state-" + state.toLowerCase()}>{state}</span>
+                      <strong>{item.name}</strong>
+                      <span className="external-match-meta">{item.matchType?.toUpperCase() ?? "CRICKET"} · {item.teams.join(" vs ") || "Teams to be announced"}</span>
+                      <span className="external-match-scoreline">
+                        {item.score.length > 0
+                          ? item.score.map((score) => externalScoreLabel(score)).join("  ·  ")
+                          : "Score not available yet"}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {selectedExternalMatch && (
+                <article className="external-match-detail" aria-live="polite">
+                  <div className="external-detail-top">
+                    <span className={"external-state-tag state-" + externalMatchState(selectedExternalMatch).toLowerCase()}>
+                      {externalMatchState(selectedExternalMatch)}
+                    </span>
+                    <span>{selectedExternalMatch.matchType?.toUpperCase() ?? "CRICKET"}</span>
+                  </div>
+                  <h3>{selectedExternalMatch.name}</h3>
+                  <p className="external-detail-status">{selectedExternalMatch.status ?? "Match status not supplied"}</p>
+                  <div className="external-team-row">
+                    {(selectedExternalMatch.teams.length > 0
+                      ? selectedExternalMatch.teams
+                      : selectedExternalMatch.teamInfo.map((team) => team.name).filter((name): name is string => Boolean(name))
+                    ).map((team, index) => (
+                      <span key={team}>
+                        <b>{selectedExternalMatch.teamInfo[index]?.shortName ?? initials(team)}</b>
+                        {team}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="external-score-list">
+                    {selectedExternalMatch.score.length > 0 ? selectedExternalMatch.score.map((score, index) => (
+                      <div className="external-score-row" key={score.inning ?? String(index)}>
+                        <span>{score.inning ?? "INNINGS " + String(index + 1)}</span>
+                        <strong>{externalScoreLabel(score)}</strong>
+                        <small>{score.overs ? score.overs + " OVERS" : "OVERS N/A"}</small>
+                      </div>
+                    )) : (
+                      <div className="external-score-empty">No innings score has been published yet.</div>
+                    )}
+                  </div>
+                  <div className="external-detail-footer">
+                    <span>{selectedExternalMatch.venue ?? "Venue not supplied"}</span>
+                    <span>{selectedExternalMatch.date ?? selectedExternalMatch.dateTimeGMT ?? "Date not supplied"}</span>
+                  </div>
+                  <p className="external-provider-note">Source: CricketData.org · Provider snapshots are cached and may be delayed.</p>
+                </article>
+              )}
+            </div>
+          )}
         </section>
 
         {notice && (
