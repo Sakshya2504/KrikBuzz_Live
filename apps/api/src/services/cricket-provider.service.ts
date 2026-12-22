@@ -98,7 +98,7 @@ function parseLegalBalls(overs: string | null): number {
 
   const completedOvers = Number(match[1]);
   const ballsInOver = Number(match[2] ?? "0");
-  if (!Number.isSafeInteger(completedOvers) || ballsInOver > 5) return completedOvers * 6;
+  if (!Number.isSafeInteger(completedOvers) || !Number.isSafeInteger(ballsInOver) || ballsInOver > 5) return 0;
   return completedOvers * 6 + ballsInOver;
 }
 
@@ -106,7 +106,7 @@ function statusFromProvider(match: LiveCricketMatch): "scheduled" | "live" | "co
   if (match.matchEnded === true) return "completed";
 
   const status = (match.status ?? "").toLowerCase();
-  if (/won|draw|tie|no result|abandoned|cancelled|complete|stumps/.test(status)) {
+  if (/won|draw|tie|no result|abandoned|cancelled|complete/.test(status)) {
     return "completed";
   }
   if (match.matchStarted === true || /live|in progress|innings|day \d/.test(status)) {
