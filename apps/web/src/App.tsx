@@ -34,6 +34,11 @@ interface MatchSummary {
   predictionOpen: boolean;
   latestSeq: number;
   startedAt: string | null;
+  source?: "demo" | "cricketdata";
+  hasBallByBall?: boolean;
+  predictionsEnabled?: boolean;
+  providerFantasyEnabled?: boolean;
+  providerSnapshotSeq?: number | null;
 }
 
 
@@ -299,6 +304,12 @@ export default function App() {
   const [externalAnswerSeq, setExternalAnswerSeq] = useState<number | null>(null);
   const [externalAskBusy, setExternalAskBusy] = useState(false);
   const [externalFanError, setExternalFanError] = useState("");
+  const [externalMatchSummary, setExternalMatchSummary] = useState<MatchSummary | null>(null);
+  const [externalBalls, setExternalBalls] = useState<BallEvent[]>([]);
+  const [externalPredictionBucket, setExternalPredictionBucket] = useState("6-10");
+  const [externalPredictionBusy, setExternalPredictionBusy] = useState(false);
+  const [externalPredictionNotice, setExternalPredictionNotice] = useState("");
+  const externalLastSeqRef = useRef(0);
   const lastSeqRef = useRef(0);
 
   useEffect(() => {
@@ -690,6 +701,34 @@ export default function App() {
     }
   }
 
+  async function submitExternalPrediction(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!requireSession() || !selectedExternalMatch?.internalMatchId || !externalMatchSummary) return;
+
+    setExternalPredictionBusy(true);
+    setExternalPredictionNotice("");
+    setExternalFanError("");
+    try {
+      await apiRequest(
+        "/api/matches/" + selectedExternalMatch.internalMatchId + "/predictions",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            innings: externalMatchSummary.innings,
+            over: externalMatchSummary.predictionOver,
+            bucket: externalPredictionBucket
+          })
+        },
+        token
+      );
+      setExternalPredictionNotice("Prediction locked for over " + externalMatchSummary.predictionOver + ".");
+    } catch (error) {
+      setExternalFanError(error instanceof Error ? error.message : "Your real-match prediction could not be saved.");
+    } finally {
+      setExternalPredictionBusy(false);
+    }
+  }
+
   const selectedExternalMatch =
     externalMatches.find((item) => item.id === selectedExternalMatchId) ?? externalMatches[0] ?? null;
   const externalFeatureMatchId = selectedExternalMatch?.internalMatchId ?? "";
@@ -699,20 +738,47 @@ export default function App() {
       setExternalChat([]);
       setExternalLeaderboard([]);
       setExternalCommentary([]);
+      setExternalMatchSummary(null);
+      setExternalBalls([]);
+      externalLastSeqRef.current = 0;
       return;
     }
 
     let active = true;
     let timer: number | undefined;
+    externalLastSeqRef.current = 0;
+    setExternalMatchSummary(null);
+    setExternalBalls([]);
 
     async function refreshExternalFanPanels() {
       try {
-        const [chatResult, leaderboardResult, commentaryResult] = await Promise.all([
+        const [chatResult, leaderboardResult, commentaryResult, matchesResult] = await Promise.all([
           apiRequest<{ messages: ChatMessage[] }>("/api/matches/" + externalFeatureMatchId + "/chat"),
           apiRequest<{ leaderboard: LeaderboardEntry[] }>("/api/matches/" + externalFeatureMatchId + "/leaderboard"),
-          apiRequest<{ commentary: Commentary[] }>("/api/matches/" + externalFeatureMatchId + "/commentary")
+          apiRequest<{ commentary: Commentary[] }>("/api/matches/" + externalFeatureMatchId + "/commentary"),
+          apiRequest<{ matches: MatchSummary[] }>("/api/matches")
         ]);
         if (!active) return;
+
+        const summary = matchesResult.matches.find((item) => item.id === externalFeatureMatchId) ?? null;
+        setExternalMatchSummary(summary);
+        if (summary?.hasBallByBall) {
+          const ballResult = await apiRequest<{ balls: BallEvent[]; ballByBallAvailable: boolean }>(
+            "/api/matches/" + externalFeatureMatchId + "/balls?since=" + externalLastSeqRef.current
+          );
+          if (!active) return;
+          if (ballResult.ballByBallAvailable && ballResult.balls.length > 0) {
+            const newEvents = ballResult.balls.filter((item) => item.seq > externalLastSeqRef.current);
+            if (newEvents.length > 0) {
+              externalLastSeqRef.current = Math.max(externalLastSeqRef.current, ...newEvents.map((item) => item.seq));
+              setExternalBalls((current) => [...current, ...newEvents].slice(-48));
+            }
+          }
+        } else {
+          externalLastSeqRef.current = 0;
+          setExternalBalls([]);
+        }
+
         setExternalChat(chatResult.messages);
         setExternalLeaderboard(leaderboardResult.leaderboard);
         setExternalCommentary(commentaryResult.commentary);
@@ -732,6 +798,14 @@ export default function App() {
     };
   }, [externalFeatureMatchId]);
 
+  const externalLatestBall = externalBalls.at(-1);
+  const externalCurrentInnings = externalMatchSummary?.innings ?? externalLatestBall?.innings ?? 1;
+  const externalCurrentOverIndex = externalLatestBall?.innings === externalCurrentInnings
+    ? externalLatestBall.overIndex
+    : Math.max(0, Math.floor(((externalMatchSummary?.score.legalBalls ?? 0) - 1) / 6));
+  const externalRecentOver = externalBalls.filter((ball) =>
+    ball.innings === externalCurrentInnings && ball.overIndex === externalCurrentOverIndex
+  ).slice(-12);
   const currentExternalScore = selectedExternalMatch?.score.at(-1) ?? null;
   const externalTeamNames = selectedExternalMatch
     ? (selectedExternalMatch.teams.length >= 2
@@ -978,6 +1052,98 @@ export default function App() {
             </div>
 
             {externalFanError && <div className="external-fan-error" role="status">{externalFanError}</div>}
+
+            <div className="external-live-features">
+              <section className="external-fan-panel">
+                <div className="panel-heading">
+                  <div>
+                    <p className="section-label">VERIFIED PROVIDER DELIVERIES</p>
+                    <h3>Real-match ball tracker</h3>
+                  </div>
+                  <span className="feed-count">{externalBalls.length} RECENT</span>
+                </div>
+                {externalMatchSummary?.hasBallByBall ? (
+                  <>
+                    <div className="over-track" aria-label="Real match deliveries in current over">
+                      {externalRecentOver.length > 0 ? externalRecentOver.map((ball) => (
+                        <div className="delivery-item" key={ball.seq}>
+                          <span className={"delivery-chip " + (ball.wicket?.countsAsWicket ? "chip-wicket" : ball.batterRuns === 6 ? "chip-six" : ball.batterRuns === 4 ? "chip-four" : "")}>
+                            {ballLabel(ball)}
+                          </span>
+                          <small>{ball.overIndex + 1}.{ball.legalBallNumber}</small>
+                        </div>
+                      )) : (
+                        <div className="empty-track"><span className="track-pulse" /><span>Waiting for verified deliveries from the provider.</span></div>
+                      )}
+                    </div>
+                    <div className="ball-feed external-provider-ball-feed">
+                      {[...externalBalls].reverse().slice(0, 12).map((ball) => (
+                        <article className="feed-row" key={ball.seq}>
+                          <span className="feed-over">{ball.overIndex + 1}.{ball.legalBallNumber}</span>
+                          <span className={"feed-result " + (ball.wicket?.countsAsWicket ? "result-wicket" : ball.batterRuns === 6 ? "result-six" : ball.batterRuns === 4 ? "result-four" : "")}>{ballLabel(ball)}</span>
+                          <div className="feed-description">
+                            <strong>{ball.wicket?.countsAsWicket ? ball.wicket.playerOut : ball.batter}</strong>
+                            <span>{ballDescription(ball)}</span>
+                          </div>
+                          <span className="feed-total">+{ball.totalRuns}</span>
+                        </article>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <div className="external-score-empty">
+                    Verified ball-by-ball ingestion is not active for this match yet. The provider's Fantasy endpoint must be enabled and its delivery format validated first.
+                  </div>
+                )}
+              </section>
+
+              <section className="external-fan-panel">
+                <div className="prediction-heading">
+                  <div>
+                    <p className="section-label">PREDICT REAL MATCH OVERS</p>
+                    <h3>Predict the next over</h3>
+                  </div>
+                  <span className="prediction-flag">+10 PTS</span>
+                </div>
+                {externalMatchSummary?.hasBallByBall ? (
+                  <>
+                    <p className="prediction-copy">
+                      {externalMatchSummary.predictionOpen
+                        ? "Predict how many runs the batting team will score in over " + externalMatchSummary.predictionOver + "."
+                        : "Predictions open after the current over is complete."}
+                    </p>
+                    <form onSubmit={submitExternalPrediction}>
+                      <div className="bucket-options" role="group" aria-label="Choose the real-match runs range">
+                        {["0-5", "6-10", "11+"].map((bucket) => (
+                          <button
+                            type="button"
+                            key={bucket}
+                            className={externalPredictionBucket === bucket ? "bucket-selected" : ""}
+                            aria-pressed={externalPredictionBucket === bucket}
+                            onClick={() => setExternalPredictionBucket(bucket)}
+                          >
+                            {bucket}<small>RUNS</small>
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        className="button-primary full-button"
+                        type="submit"
+                        disabled={!user || externalPredictionBusy || !externalMatchSummary.predictionsEnabled || !externalMatchSummary.predictionOpen || externalMatchSummary.status !== "live"}
+                      >
+                        {externalPredictionBusy ? "SAVING…" : externalMatchSummary.predictionOpen ? "LOCK REAL-MATCH PREDICTION" : "WINDOW LOCKED"} <span>↗</span>
+                      </button>
+                    </form>
+                    {externalPredictionNotice && <p className="microcopy">{externalPredictionNotice}</p>}
+                    {!user && <p className="microcopy">Sign in to predict this match.</p>}
+                  </>
+                ) : (
+                  <div className="external-score-empty">
+                    Over predictions are disabled until verified delivery data is connected. Score snapshots alone cannot determine each over's actual runs.
+                  </div>
+                )}
+              </section>
+            </div>
 
             <div className="external-fan-grid">
               <section className="external-fan-panel">
