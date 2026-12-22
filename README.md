@@ -13,13 +13,15 @@ All five implementation segments are committed to the \`main\` branch. This sepa
 | 3 | Demo simulator, WebSocket replay, predictions, leaderboard and moderated chat | Implemented |
 | 4 | Responsive match centre, fan interactions and Gemini match intelligence | Implemented |
 | 5 | Redis pub/sub, shared rate limits, load-test tooling and operational documentation | Implemented |
-| Validation | Local install, type-check, tests, Docker services, API, auth, prediction, Gemini moderation, persistence and WebSocket recovery | Passed locally on 2026-12-22; see report |
+| Validation | Baseline local install, type-check, API tests, Docker services, API, auth, prediction, Gemini moderation, persistence and WebSocket recovery | Recorded locally on 2026-12-22; final merged changes still require a fresh verification run |
 
-## External live-match integration (feature branch)
+## Real-match feed and completed results
 
-The `feature/cricketdata-live` branch adds a CricketData current-match feed and match-scoped fan chat, Ask the Match, leaderboard reads and Gemini score-snapshot updates. See [CricketData Live Integration](docs/CRICKETDATA_LIVE_INTEGRATION.md) for setup details and current capability boundaries.
+The `main` branch includes a server-side CricketData current-match integration. The API caches provider snapshots and exposes real fixtures to the client, where fans can view current scores, match-specific chat, Ask the Match, leaderboards and AI match-state notes. A separate **Recent completed real matches** section remains visible in both Live and Demo modes.
 
-The current provider endpoint supplies score snapshots, not verified delivery events. Real-match ball tracking and over predictions remain disabled until a validated Fantasy Ball-by-Ball adapter is available. The demo simulator and its existing features remain separate.
+The current provider endpoint supplies score snapshots, not verified delivery-by-delivery events. Real-match ball tracking and over predictions remain disabled until a licensed provider delivery endpoint has been verified and its payload adapter has been implemented. Do not treat score changes as individual balls. The built-in demo simulator remains separate and is clearly labelled as generated demo data.
+
+Completed results are limited to matches returned by the provider's current-match feed; this is not a full historical results archive. See [CricketData Live Integration](docs/CRICKETDATA_LIVE_INTEGRATION.md) for cache behavior, provider limits, billing gates and capability boundaries.
 
 ## Technology
 
