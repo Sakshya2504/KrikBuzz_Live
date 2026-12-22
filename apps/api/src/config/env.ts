@@ -17,7 +17,7 @@ const environmentSchema = z
     CRICKET_API_ENABLED: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
     CRICKET_API_KEY: z.string().trim().default(""),
     CRICKET_API_BASE_URL: z.string().url().default("https://api.cricapi.com/v1"),
-    CRICKET_API_CACHE_TTL_MS: z.coerce.number().int().min(60_000).max(86_400_000).default(900_000)
+    CRICKET_API_CACHE_TTL_MS: z.coerce.number().int().min(60_000).max(86_400_000).default(1_200_000)
   })
   .superRefine((values, context) => {
     if (Boolean(values.ADMIN_EMAIL) !== Boolean(values.ADMIN_PASSWORD)) {
