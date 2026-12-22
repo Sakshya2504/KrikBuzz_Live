@@ -1,6 +1,5 @@
 import cors from "cors";
 import express from "express";
-import { rateLimit } from "express-rate-limit";
 import helmet from "helmet";
 import pinoHttp from "pino-http";
 import { env } from "./config/env.js";
@@ -11,6 +10,7 @@ import { notFoundHandler } from "./middleware/not-found.js";
 import { authRouter } from "./routes/auth.routes.js";
 import { healthRouter } from "./routes/health.routes.js";
 import { matchesRouter } from "./routes/matches.routes.js";
+import { createDistributedRateLimit } from "./middleware/distributed-rate-limit.js";
 
 export const app = express();
 
@@ -40,23 +40,17 @@ app.use(
 app.use(express.json({ limit: "32kb", strict: true }));
 app.use(pinoHttp({ logger, quietReqLogger: true }));
 
-const apiRateLimiter = rateLimit({
+const apiRateLimiter = createDistributedRateLimit({
+  scope: "api",
   windowMs: 60_000,
   limit: 240,
-  standardHeaders: true,
-  legacyHeaders: false,
-  handler: (_request, response) => {
-    response.status(429).json({
-      error: {
-        code: "RATE_LIMITED",
-        message: "Too many requests. Please try again shortly."
-      }
-    });
-  }
+  code: "RATE_LIMITED",
+  message: "Too many requests. Please try again shortly."
 });
 
-app.use("/api", apiRateLimiter);
+// Liveness and readiness remain reachable even when the shared Redis limiter is unavailable.
 app.use("/api", healthRouter);
+app.use("/api", apiRateLimiter);
 app.use("/api/auth", authRouter);
 app.use("/api/matches", matchesRouter);
 app.use(notFoundHandler);

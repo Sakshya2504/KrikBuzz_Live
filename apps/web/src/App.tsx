@@ -103,7 +103,8 @@ type RealtimeMessage =
   | BallEvent
   | { type: "chat"; message: ChatMessage }
   | { type: "commentary"; commentary: Commentary }
-  | { type: "leaderboard"; leaderboard: LeaderboardEntry[] };
+  | { type: "leaderboard"; leaderboard: LeaderboardEntry[] }
+  | { type: "sync" };
 
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
 
@@ -267,6 +268,20 @@ export default function App() {
     let socket: WebSocket | null = null;
     let retryTimer: number | undefined;
     let retryDelay = 750;
+    let hasOpenedBefore = false;
+
+    const refreshFanPanels = async () => {
+      const [chatResult, leaderboardResult, commentaryResult] = await Promise.all([
+        apiRequest<{ messages: ChatMessage[] }>("/api/matches/" + match.id + "/chat"),
+        apiRequest<{ leaderboard: LeaderboardEntry[] }>("/api/matches/" + match.id + "/leaderboard"),
+        apiRequest<{ commentary: Commentary[] }>("/api/matches/" + match.id + "/commentary")
+      ]);
+
+      if (stopped) return;
+      setChat(chatResult.messages);
+      setLeaderboard(leaderboardResult.leaderboard);
+      setCommentary(commentaryResult.commentary);
+    };
 
     const connect = () => {
       if (stopped) return;
@@ -282,8 +297,17 @@ export default function App() {
       }
 
       socket.onopen = () => {
+        const isReconnect = hasOpenedBefore;
+        hasOpenedBefore = true;
         retryDelay = 750;
         setSocketState("live");
+
+        // Redis pub/sub is transient, so reload persisted fan panels after a reconnect.
+        if (isReconnect) {
+          void refreshFanPanels().catch(() => {
+            // Keep the last known fan data visible during a temporary API outage.
+          });
+        }
       };
 
       socket.onmessage = (messageEvent: MessageEvent<string>) => {
@@ -292,6 +316,12 @@ export default function App() {
         try {
           message = JSON.parse(messageEvent.data) as RealtimeMessage;
         } catch {
+          return;
+        }
+
+        if (message.type === "sync") {
+          // Redis pub/sub is transient, so reconnect and replay missed balls from MongoDB.
+          socket?.close(1012, "Realtime stream recovered. Reconnecting to synchronize.");
           return;
         }
 

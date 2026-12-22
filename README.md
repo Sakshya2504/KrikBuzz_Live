@@ -12,14 +12,14 @@ Development is organized into five reviewed segments.
 | 2 | MongoDB persistence, authentication, roles, match reads and scoring engine | Implemented, runtime verification pending |
 | 3 | Live simulator, WebSocket replay, predictions, leaderboard and moderated chat | Implemented, runtime verification pending |
 | 4 | Premium live match UI, fan interactions, Gemini commentary and grounded Ask the Match | Implemented, runtime verification pending |
-| 5 | Hardening, load validation, Redis scale-out and deployment | Planned |
+| 5 | Redis fan-out, shared rate limits, load validation and operational hardening | Implemented, runtime verification pending |
 
 ## Technology
 
 - Web: React, TypeScript and Vite
 - API: Node.js, Express 5 and TypeScript
 - Data: MongoDB with Mongoose
-- Realtime: WebSockets, with Redis pub/sub planned for horizontal fan-out
+- Realtime: WebSockets with Redis pub/sub for cross-instance fan-out
 - AI: Google Gemini through server-side moderation, commentary and match Q&A
 - Contracts: shared Zod schemas for runtime validation
 
@@ -36,7 +36,7 @@ Development is organized into five reviewed segments.
 2. Replace the development JWT secret before using any shared environment.
 3. Add GEMINI_API_KEY and GEMINI_MODEL to the API environment. These enable chat moderation, live commentary and Ask the Match.
 4. Install dependencies with yarn install.
-5. Start the local MongoDB replica set and wait for it to become healthy with docker compose up -d --wait.
+5. Start the local MongoDB replica set and Redis service with docker compose up -d --wait.
 6. Start the API and web app with yarn dev.
 
 The web app runs at http://localhost:5173. The API runs at http://localhost:4000. The WebSocket endpoint is ws://localhost:4000/ws?matchId=demo&since=0.
@@ -50,7 +50,8 @@ The local database is unauthenticated but bound to loopback only. Do not expose 
 | yarn dev | Start the API and web app |
 | yarn build | Build contracts, API and web app |
 | yarn typecheck | Type-check all workspaces |
-| yarn test | Run API, scoring, simulator, prediction, chat limiter and AI trigger tests |
+| yarn test | Run API, scoring, simulator, prediction, chat, Redis event validation and rate-limit tests |
+| yarn workspace @krikbuzz/api load:ws | Connect 50 WebSocket clients and measure live feed latency and sequence gaps |
 | yarn format | Format the repository |
 | yarn format:check | Check formatting without changing files |
 
@@ -73,6 +74,8 @@ The local database is unauthenticated but bound to loopback only. Do not expose 
 - POST /api/matches/:id/simulate requires an admin Bearer token and advances the demo by one delivery.
 - /ws?matchId=<id>&since=<seq> replays all committed missed balls before sending live ball messages. Chat, leaderboard and commentary updates are also delivered on this socket.
 
+The API uses Redis pub/sub to fan out committed ball, chat, commentary and leaderboard events across API instances. Shared Redis counters enforce the API, authentication and Ask the Match limits. Chat uses an atomic Redis sorted-set sliding window. If Redis is not configured, a single-process in-memory fallback is used for local development only. Production startup requires a TLS-enabled Redis URL.
+
 The demo simulator begins after the API connects to MongoDB and ensures the demo match exists. It targets one delivery every two seconds and cycles through two innings indefinitely while keeping the match-wide sequence number increasing.
 
 ## Segment 4 experience
@@ -91,6 +94,6 @@ An administrator is provisioned only when both ADMIN_EMAIL and ADMIN_PASSWORD ar
 
 The API uses explicit CORS allowlisting, Helmet, bounded JSON bodies, rate limits, bcrypt password hashing, signed short-lived JWTs, database-backed roles, strict schema validation, transactional score writes and centralized error responses. Gemini moderation fails closed. Gemini keys stay on the server. This is a defence-in-depth baseline, not a guarantee that software can never be attacked.
 
-WebSocket fan-out and chat rate limits are currently process-local. Redis-based coordination and load testing remain follow-up work before multi-instance or large-scale capacity claims.
+WebSocket peer sets remain local to each API process, while Redis pub/sub forwards new events between processes. Ball delivery replay remains backed by MongoDB. Redis pub/sub is transient, so chat and commentary history must be reloaded from their read APIs after reconnect. Shared rate limits use Redis atomic operations; production fails closed when Redis is unavailable. A successful load test is required before making latency or capacity claims.
 
-No CI or CD workflow is configured as part of this project.
+No CI or CD workflow is configured as part of this project. The WebSocket load check is an explicit operator-run command and is not a deployment gate.

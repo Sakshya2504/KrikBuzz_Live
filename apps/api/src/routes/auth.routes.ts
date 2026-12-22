@@ -1,24 +1,19 @@
 import { Router, type RequestHandler } from "express";
 import type { ZodType } from "zod";
-import { rateLimit } from "express-rate-limit";
 import { login, signup } from "../services/auth.service.js";
+import { createDistributedRateLimit } from "../middleware/distributed-rate-limit.js";
 import { requireAuth } from "../middleware/auth.js";
 import { AppError } from "../lib/app-error.js";
 import { loginSchema, signupSchema, type LoginInput, type SignupInput } from "@krikbuzz/contracts";
 
 export const authRouter = Router();
 
-const authRateLimiter = rateLimit({
+const authRateLimiter = createDistributedRateLimit({
+  scope: "auth",
   windowMs: 15 * 60 * 1000,
   limit: 20,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: {
-    error: {
-      code: "AUTH_RATE_LIMITED",
-      message: "Too many authentication attempts. Please try again later."
-    }
-  }
+  code: "AUTH_RATE_LIMITED",
+  message: "Too many authentication attempts. Please try again later."
 });
 
 const validateBody = <T>(schema: ZodType<T>): RequestHandler =>

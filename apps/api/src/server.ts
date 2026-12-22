@@ -7,17 +7,19 @@ import { attachRealtime } from "./realtime/hub.js";
 import { bootstrapAdmin } from "./services/auth.service.js";
 import { startDemoSimulator, stopDemoSimulator } from "./services/demo-simulator.service.js";
 import { ensureDemoMatch } from "./services/match.service.js";
+import { connectRedis, disconnectRedis } from "./redis/connection.js";
 
 const server = createServer(app);
 let closeRealtime: (() => void) | undefined;
 
 async function start(): Promise<void> {
   await connectDatabase();
+  await connectRedis();
   await bootstrapAdmin();
   await ensureDemoMatch();
 
   // Attach the realtime upgrade handler before the server begins accepting requests.
-  closeRealtime = attachRealtime(server);
+  closeRealtime = await attachRealtime(server);
 
   server.listen(env.API_PORT, () => {
     logger.info({ port: env.API_PORT, environment: env.NODE_ENV }, "KrikBuzz API is listening");
@@ -51,11 +53,11 @@ const shutdown = async (signal: NodeJS.Signals) => {
     }
 
     try {
-      await disconnectDatabase();
+      await Promise.all([disconnectDatabase(), disconnectRedis()]);
     } catch (disconnectError) {
       logger.error(
         { message: disconnectError instanceof Error ? disconnectError.message : "Unknown error" },
-        "Database shutdown failed"
+        "Database or Redis shutdown failed"
       );
       process.exitCode = 1;
     }
@@ -77,7 +79,7 @@ start().catch(async (error: unknown) => {
   );
 
   try {
-    await disconnectDatabase();
+    await Promise.all([disconnectDatabase(), disconnectRedis()]);
   } catch {
     // Startup cleanup is best effort; preserve the original failure as the exit reason.
   }

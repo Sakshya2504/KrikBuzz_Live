@@ -4,6 +4,7 @@ import { logger } from "../lib/logger.js";
 import { BallModel } from "../models/ball.model.js";
 import { ChatMessageModel } from "../models/chat-message.model.js";
 import { MatchModel } from "../models/match.model.js";
+import { MatchInsightModel } from "../models/match-insight.model.js";
 import { PredictionModel } from "../models/prediction.model.js";
 import { SimulatorLeaseModel } from "../models/simulator-lease.model.js";
 import { UserModel } from "../models/user.model.js";
@@ -22,6 +23,7 @@ export async function connectDatabase(): Promise<void> {
   await Promise.all([
     UserModel.createIndexes(),
     MatchModel.createIndexes(),
+    MatchInsightModel.createIndexes(),
     BallModel.createIndexes(),
     PredictionModel.createIndexes(),
     ChatMessageModel.createIndexes(),

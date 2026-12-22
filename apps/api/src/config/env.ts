@@ -7,6 +7,7 @@ const environmentSchema = z
     API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
     CORS_ORIGINS: z.string().default("http://localhost:5173"),
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
+    REDIS_URL: z.string().trim().default(""),
     MONGO_URI: z.string().min(1).default("mongodb://127.0.0.1:27017/krikbuzz?replicaSet=rs0"),
     JWT_SECRET: z.string().min(32).default("development-only-secret-change-before-deploy-2026"),
     ADMIN_EMAIL: z.string().email().or(z.literal("")).default(""),
@@ -37,6 +38,14 @@ const environmentSchema = z
           code: z.ZodIssueCode.custom,
           path: ["MONGO_URI"],
           message: "Production MongoDB connections must use TLS."
+        });
+      }
+
+      if (!values.REDIS_URL.startsWith("rediss://")) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["REDIS_URL"],
+          message: "Production Redis connections must use TLS with a rediss:// URL."
         });
       }
 

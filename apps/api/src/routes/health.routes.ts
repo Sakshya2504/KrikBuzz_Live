@@ -1,5 +1,7 @@
 import { Router } from "express";
 import mongoose from "mongoose";
+import { isRedisReady } from "../redis/connection.js";
+import { env } from "../config/env.js";
 
 export const healthRouter = Router();
 
@@ -10,7 +12,7 @@ healthRouter.get("/health", (_request, response) => {
 
 // Readiness is separate so a running process can report a temporary database outage.
 healthRouter.get("/ready", (_request, response) => {
-  if (mongoose.connection.readyState !== 1) {
+  if (mongoose.connection.readyState !== 1 || (env.REDIS_URL && !isRedisReady())) {
     response.status(503).json({ status: "unavailable" });
     return;
   }

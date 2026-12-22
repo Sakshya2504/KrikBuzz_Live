@@ -8,7 +8,8 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "tsx --test src/app.test.ts src/cricket/scoring.test.ts src/services/chat-rate-limit.service.test.ts src/services/demo-simulator.service.test.ts src/services/prediction.service.test.ts src/services/gemini-match-intelligence.service.test.ts"
+    "test": "tsx --test src/app.test.ts src/cricket/scoring.test.ts src/services/chat-rate-limit.service.test.ts src/services/rate-limit.service.test.ts src/services/demo-simulator.service.test.ts src/services/prediction.service.test.ts src/services/gemini-match-intelligence.service.test.ts src/realtime/redis-bus.test.ts",
+    "load:ws": "tsx src/load/live-feed.load.ts"
   },
   "dependencies": {
     "@krikbuzz/contracts": "workspace:*",
@@ -16,10 +17,10 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^5.1.0",
-    "express-rate-limit": "^8.0.1",
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.9.5",
+    "redis": "^6.4.0",
     "pino": "^9.6.0",
     "pino-http": "^10.4.0",
     "ws": "^8.18.0",

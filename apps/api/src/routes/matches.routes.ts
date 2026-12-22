@@ -1,9 +1,9 @@
 import { Router } from "express";
-import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { formatOvers } from "../cricket/scoring.js";
 import { AppError } from "../lib/app-error.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
+import { createDistributedRateLimit } from "../middleware/distributed-rate-limit.js";
 import { BallModel } from "../models/ball.model.js";
 import { ChatMessageModel } from "../models/chat-message.model.js";
 import { MatchInsightModel } from "../models/match-insight.model.js";
@@ -31,19 +31,13 @@ const askBodySchema = z.object({
   question: z.string().trim().min(8).max(500)
 }).strict();
 
-const askRateLimiter = rateLimit({
+const askRateLimiter = createDistributedRateLimit({
+  scope: "ask",
   windowMs: 60_000,
   limit: 8,
-  standardHeaders: true,
-  legacyHeaders: false,
-  handler: (_request, response) => {
-    response.status(429).json({
-      error: {
-        code: "ASK_RATE_LIMITED",
-        message: "You have reached the match question limit. Try again in a minute."
-      }
-    });
-  }
+  code: "ASK_RATE_LIMITED",
+  message: "You have reached the match question limit. Try again in a minute.",
+  identity: (request) => request.authUser?.id ?? request.ip ?? "unknown"
 });
 
 matchesRouter.get("/", async (_request, response) => {
@@ -256,7 +250,7 @@ matchesRouter.post("/:id/chat", requireAuth, requireRole("fan"), async (request,
     }
 
     const user = request.authUser!;
-    consumeChatAllowance(user.id, matchId.data);
+    await consumeChatAllowance(user.id, matchId.data);
     await moderateChatText(body.data.text);
 
     const message = await ChatMessageModel.create({

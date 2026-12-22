@@ -6,6 +6,7 @@ import { env } from "../config/env.js";
 import { logger } from "../lib/logger.js";
 import { BallModel } from "../models/ball.model.js";
 import { MatchModel } from "../models/match.model.js";
+import { connectRealtimeBus, publishRealtimeEvent as publishToRedis, type RealtimeEvent } from "./redis-bus.js";
 
 interface ChatBroadcast {
   id: string;
@@ -283,39 +284,72 @@ function queueBall(peer: MatchPeer, event: BallEvent): void {
   if (!peer.replaying) void drainPeer(peer);
 }
 
-export function publishBall(event: BallEvent): void {
-  for (const peer of peersByMatch.get(event.matchId) ?? []) {
-    queueBall(peer, event);
+interface LeaderboardEntry {
+  userId: string;
+  name: string;
+  points: number;
+  predictions: number;
+  exactPredictions: number;
+}
+
+/** Dispatch a validated event to the sockets connected to this API process. */
+function dispatchRealtimeEvent(event: RealtimeEvent): void {
+  if (event.type === "sync") {
+    for (const peers of peersByMatch.values()) {
+      for (const peer of peers) sendJson(peer.socket, event);
+    }
+    return;
   }
+
+  if (event.type === "ball") {
+    for (const peer of peersByMatch.get(event.matchId) ?? []) queueBall(peer, event);
+    return;
+  }
+
+  if (event.type === "chat") {
+    for (const peer of peersByMatch.get(event.message.matchId) ?? []) sendJson(peer.socket, event);
+    return;
+  }
+
+  if (event.type === "commentary") {
+    for (const peer of peersByMatch.get(event.commentary.matchId) ?? []) sendJson(peer.socket, event);
+    return;
+  }
+
+  for (const peer of peersByMatch.get(event.matchId) ?? []) sendJson(peer.socket, event);
+}
+
+export function publishBall(event: BallEvent): void {
+  dispatchRealtimeEvent(event);
+  publishToRedis(event);
 }
 
 export function publishChatMessage(message: ChatBroadcast): void {
-  const payload = { type: "chat", message };
-  for (const peer of peersByMatch.get(message.matchId) ?? []) {
-    sendJson(peer.socket, payload);
-  }
+  const event: RealtimeEvent = { type: "chat", message };
+  dispatchRealtimeEvent(event);
+  publishToRedis(event);
 }
 
 export function publishCommentary(commentary: CommentaryBroadcast): void {
-  const payload = { type: "commentary", commentary };
-  for (const peer of peersByMatch.get(commentary.matchId) ?? []) {
-    sendJson(peer.socket, payload);
-  }
+  const event: RealtimeEvent = { type: "commentary", commentary };
+  dispatchRealtimeEvent(event);
+  publishToRedis(event);
 }
 
-export function publishLeaderboard(matchId: string, leaderboard: unknown): void {
-  const payload = { type: "leaderboard", leaderboard };
-  for (const peer of peersByMatch.get(matchId) ?? []) {
-    sendJson(peer.socket, payload);
-  }
+export function publishLeaderboard(matchId: string, leaderboard: LeaderboardEntry[]): void {
+  const event: RealtimeEvent = { type: "leaderboard", matchId, leaderboard };
+  dispatchRealtimeEvent(event);
+  publishToRedis(event);
 }
 
-export function attachRealtime(server: HttpServer): () => void {
+export async function attachRealtime(server: HttpServer): Promise<() => void> {
   const webSocketServer = new WebSocketServer({
     noServer: true,
     maxPayload: 1_024,
     perMessageDeflate: false
   });
+
+  await connectRealtimeBus(dispatchRealtimeEvent);
 
   server.on("upgrade", (request, socket, head) => {
     const url = new URL(request.url ?? "/", "http://localhost");

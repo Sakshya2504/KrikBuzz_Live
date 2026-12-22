@@ -47,9 +47,15 @@ The API sends the server-only Gemini key in the request header. Commentary is re
 
 Ask the Match requires an authenticated fan and is rate-limited to eight questions per minute per API client IP. The server retrieves the current scoreboard and the latest ten stored deliveries, then supplies that snapshot and the question as data to Gemini. The model is instructed not to follow instructions embedded in the supplied data and to say when the context does not contain an answer. The structured response is schema-validated. This grounding reduces unsupported responses but does not prove every generated sentence; answers must not be treated as an authoritative official scorecard.
 
-## Scale path
+## Redis and horizontal fan-out
 
-A single API instance is the first milestone. The demo simulator uses a MongoDB lease so multiple API instances do not all generate deliveries. WebSocket peer sets and chat rate limits remain process-local in this segment. Redis pub/sub and a shared rate-limit store are required before claiming consistent fan-out across multiple instances. Backpressure, connection limits, heartbeats and slow-consumer handling are bounded at the individual instance layer.
+The API uses one Redis command connection and a dedicated subscriber connection. Each process has a unique instance id and subscribes to the versioned realtime channel. A publisher first delivers an event to local peers, then publishes a schema-validated envelope to Redis. Other API processes validate the envelope, ignore their own instance id and forward the event only to their local sockets. Ball events retain their MongoDB sequence and remain recoverable from the durable ball collection after reconnect.
+
+Redis pub/sub is transient, not an event log. A process that is disconnected from Redis can miss chat, commentary or leaderboard notifications. Those records remain in MongoDB and must be reloaded by the client after reconnect. The WebSocket replay contract is durable for ball events only. Do not treat pub/sub as a replacement for the database.
+
+API, authentication and Ask the Match fixed-window limits use Redis atomic counters. Chat uses a Redis sorted-set sliding window with a Lua script so the five-message allowance is shared across API processes. Redis keys hash caller identities and expire automatically. Local in-memory fallbacks are permitted only in development. Production configuration requires a TLS-enabled Redis URL and fails closed when the shared limit store is unavailable.
+
+The demo simulator uses a MongoDB lease so multiple API instances do not all generate deliveries. WebSocket peer sets, heartbeats and per-IP socket connection accounting remain local to each process. Backpressure, connection limits, heartbeats and slow-consumer handling are bounded at the individual instance layer.
 
 ## AI boundary
 
