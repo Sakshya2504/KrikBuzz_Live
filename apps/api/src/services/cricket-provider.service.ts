@@ -93,7 +93,7 @@ function clean(value: string | null | undefined): string | null {
 
 function parseLegalBalls(overs: string | null): number {
   if (!overs) return 0;
-  const match = /^(\d+)(?:\\.(\d))?$/.exec(overs.trim());
+  const match = /^(\d+)(?:\.(\d))?$/.exec(overs.trim());
   if (!match) return 0;
 
   const completedOvers = Number(match[1]);
