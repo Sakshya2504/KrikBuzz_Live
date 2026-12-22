@@ -42,7 +42,7 @@ const askRateLimiter = createDistributedRateLimit({
 
 matchesRouter.get("/", async (_request, response) => {
   const matches = await MatchModel.find()
-    .select("_id title format status teams innings battingTeamIndex cycle score latestSeq startedOverIndex startedAt updatedAt")
+    .select("_id title format status source providerMatchId providerUpdatedAt hasBallByBall teams innings battingTeamIndex cycle score latestSeq startedOverIndex startedAt updatedAt")
     .sort({ updatedAt: -1 })
     .lean();
 
@@ -52,6 +52,11 @@ matchesRouter.get("/", async (_request, response) => {
       title: match.title,
       format: match.format,
       status: match.status,
+      source: match.source ?? "demo",
+      providerMatchId: match.providerMatchId ?? null,
+      providerUpdatedAt: match.providerUpdatedAt?.toISOString() ?? null,
+      hasBallByBall: match.source === "cricketdata" ? match.hasBallByBall : true,
+      predictionsEnabled: match.source !== "cricketdata" || match.hasBallByBall,
       teams: match.teams,
       innings: match.innings,
       battingTeamIndex: match.battingTeamIndex,
@@ -61,7 +66,7 @@ matchesRouter.get("/", async (_request, response) => {
         overs: formatOvers(match.score.legalBalls)
       },
       predictionOver: Math.floor(match.score.legalBalls / 6) + 1,
-      predictionOpen: match.score.wickets < 10 && match.score.legalBalls < 120 && match.startedOverIndex < Math.floor(match.score.legalBalls / 6) && Math.floor(match.score.legalBalls / 6) + 1 <= 20,
+      predictionOpen: (match.source !== "cricketdata" || match.hasBallByBall) && match.score.wickets < 10 && match.score.legalBalls < 120 && match.startedOverIndex < Math.floor(match.score.legalBalls / 6) && Math.floor(match.score.legalBalls / 6) + 1 <= 20,
       latestSeq: match.latestSeq,
       startedAt: match.startedAt
     }))
@@ -77,8 +82,8 @@ matchesRouter.get("/:id/balls", async (request, response, next) => {
     return;
   }
 
-  const matchExists = await MatchModel.exists({ _id: matchId.data });
-  if (!matchExists) {
+  const match = await MatchModel.findById(matchId.data).select("source hasBallByBall").lean();
+  if (!match) {
     next(new AppError(404, "MATCH_NOT_FOUND", "The requested match was not found."));
     return;
   }
@@ -92,6 +97,8 @@ matchesRouter.get("/:id/balls", async (request, response, next) => {
     .lean();
 
   response.status(200).json({
+    source: match.source ?? "demo",
+    ballByBallAvailable: match.source === "cricketdata" ? match.hasBallByBall : true,
     balls: balls.map((ball) => ({
       type: "ball",
       matchId: ball.matchId,
