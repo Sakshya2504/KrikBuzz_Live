@@ -19,7 +19,8 @@ const environmentSchema = z
     CRICKET_API_BASE_URL: z.string().url().default("https://api.cricapi.com/v1"),
     CRICKET_API_CACHE_TTL_MS: z.coerce.number().int().min(60_000).max(86_400_000).default(1_200_000),
     CRICKET_FANTASY_API_ENABLED: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
-    CRICKET_FANTASY_API_ACKNOWLEDGED: z.enum(["true", "false"]).default("false").transform((value) => value === "true")
+    CRICKET_FANTASY_API_ACKNOWLEDGED: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
+    CRICKET_FANTASY_BALLS_ENDPOINT: z.string().trim().regex(/^[A-Za-z0-9_-]*$/).default("")
   })
   .superRefine((values, context) => {
     if (Boolean(values.ADMIN_EMAIL) !== Boolean(values.ADMIN_PASSWORD)) {
