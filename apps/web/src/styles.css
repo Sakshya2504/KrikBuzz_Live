@@ -903,3 +903,38 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   font-weight: 850;
   letter-spacing: .08em;
 }
+
+
+/* Verified external delivery tracker and real-match prediction card */
+.external-live-features {
+  display: grid;
+  grid-template-columns: minmax(0,1.15fr) minmax(300px,.85fr);
+  gap: 12px;
+  margin: 0 0 13px;
+}
+.external-provider-ball-feed {
+  max-height: 360px;
+  overflow: auto;
+  padding-right: 4px;
+  scrollbar-color: #314156 transparent;
+  scrollbar-width: thin;
+}
+.external-provider-ball-feed .feed-row {
+  grid-template-columns: 42px 42px minmax(0,1fr) 35px;
+}
+.external-live-features .external-score-empty {
+  margin-top: 15px;
+  line-height: 1.65;
+}
+.external-live-features .prediction-copy {
+  min-height: 34px;
+}
+.external-live-features .bucket-options {
+  margin-top: 15px;
+}
+.external-live-features .microcopy {
+  font-size: 8px;
+}
+@media (max-width: 760px) {
+  .external-live-features { grid-template-columns: 1fr; }
+}
