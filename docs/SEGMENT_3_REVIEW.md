@@ -49,3 +49,8 @@ Segment 5 added Redis pub/sub for cross-process ball, chat, commentary and leade
 ## Verification status
 
 The review passes were source-level. Runtime installation, compilation, tests, Redis integration, database transaction checks, Gemini moderation and the 50-client load check remain to be executed in a runtime environment.
+
+
+## Local verification addendum - 2026-12-22
+
+The operator submitted a fan prediction successfully and read the leaderboard. The captured leaderboard snapshot contained 2 predictions, 6 points and 0 exact predictions for the E2E test fan. A safe chat message was approved by Gemini moderation and persisted. The same message ID and leaderboard totals were present after restarting only the API process. The recorded checks are detailed in [Local Validation](LOCAL_VALIDATION.md). The sample leaderboard does not independently prove every scoring branch (10/3/0); those scoring rules remain covered by service/unit tests and the documented domain contract.
