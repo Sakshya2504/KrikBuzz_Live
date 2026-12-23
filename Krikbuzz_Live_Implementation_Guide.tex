@@ -1,0 +1,297 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=17mm,headheight=15pt,footskip=10mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype,parskip}
+\usepackage{enumitem,booktabs,tabularx,longtable,array}
+\usepackage[table]{xcolor}
+\usepackage{listings}
+\usepackage[most]{tcolorbox}
+\usepackage{hyperref,fancyhdr,lastpage,titlesec,needspace}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\definecolor{navy}{HTML}{102238}
+\definecolor{ink}{HTML}{1D2C3D}
+\definecolor{muted}{HTML}{64748B}
+\definecolor{lime}{HTML}{B8E36B}
+\definecolor{mint}{HTML}{278F83}
+\definecolor{pale}{HTML}{F2F6FA}
+\definecolor{line}{HTML}{D9E2EC}
+\hypersetup{colorlinks=true,linkcolor=mint,urlcolor=mint,pdftitle={KrikBuzz Live - As-Built Implementation Guide},pdfauthor={KrikBuzz Live Project}}
+\setlist[itemize]{leftmargin=1.5em,itemsep=3pt,topsep=3pt}
+\setlist[enumerate]{leftmargin=1.8em,itemsep=4pt,topsep=4pt}
+\renewcommand{\arraystretch}{1.16}
+\titleformat{\section}{\Large\bfseries\color{navy}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\large\bfseries\color{mint}}{\thesubsection}{0.6em}{}
+\pagestyle{fancy}\fancyhf{}
+\lhead{\textcolor{navy}{\small\bfseries KRIKBUZZ LIVE}}
+\rhead{\textcolor{muted}{\small AS-BUILT IMPLEMENTATION}}
+\cfoot{\textcolor{muted}{\small Page \thepage\ of \pageref{LastPage}}}
+\renewcommand{\headrulewidth}{0.4pt}
+\lstdefinestyle{terminal}{basicstyle=\ttfamily\footnotesize,backgroundcolor=\color{pale},frame=single,rulecolor=\color{line},breaklines=true,columns=fullflexible,keepspaces=true,showstringspaces=false,xleftmargin=4pt,xrightmargin=4pt,framesep=6pt,aboveskip=6pt,belowskip=8pt}
+\lstset{style=terminal}
+\newtcolorbox{callout}[1][]{colback=pale,colframe=mint,boxrule=0.6pt,arc=2mm,left=2mm,right=2mm,top=1.5mm,bottom=1.5mm,#1}
+\newcommand{\project}{\textbf{KrikBuzz Live}}
+\newcommand{\code}[1]{\texttt{#1}}
+\begin{document}
+\pagenumbering{gobble}
+\begin{titlepage}
+\thispagestyle{empty}\pagecolor{navy}\color{white}
+\vspace*{17mm}
+{\large\bfseries FINAL ENGINEERING / SUBMISSION REFERENCE}\par
+\vspace{18mm}
+{\Huge\bfseries KrikBuzz Live}\par
+\vspace{4mm}
+{\LARGE As-Built Implementation Guide}\par
+\vspace{10mm}
+{\large Real-time cricket match centre with fan features and AI assistance}\par
+\vfill
+\begin{tcolorbox}[colback=white,colframe=lime,boxrule=0pt,arc=2mm]
+\color{ink}
+\textbf{What this document is}
+\begin{itemize}
+\item A repository-aligned description of the implemented React/Vite, Express, MongoDB, Redis, WebSocket and Gemini system.
+\item A technical handoff covering data ownership, event sequencing, scoring, fan actions, provider integration, operations and validation evidence.
+\item An explicit record of what is implemented, what was locally tested and what remains unverified.
+\end{itemize}
+\end{tcolorbox}
+\vspace{7mm}
+{\large\bfseries Documentation snapshot: 23 December 2026}\par
+\vspace{2mm}
+{\small Repository: Sakshya2504/KrikBuzz\_Live}\par
+\vspace{2mm}
+{\small Implementation baseline: merged main through PR \#5; separate final-audit branch contains proposed hardening pending local verification.}\par
+\vfill
+{\small This is an as-built engineering reference, not a production certification or an organizer-issued scoring rubric.}\par
+\end{titlepage}
+\nopagecolor\color{ink}
+\pagenumbering{arabic}
+\tableofcontents\newpage
+
+\section{Executive summary}
+\project{} is a TypeScript monorepo for a cricket match-centre prototype. It combines a persistent demo simulator, server-authoritative cricket scoring, fan accounts, per-over predictions, moderated chat, a leaderboard, a sequence-based WebSocket feed, Redis pub/sub and Gemini-powered match intelligence. A server-side CricketData current-match integration supplies score snapshots and provider-reported completed fixtures.
+
+\begin{callout}
+\textbf{Truth boundary.} The CricketData currentMatches integration is a score-snapshot integration. A verified CricketData delivery-by-delivery adapter is not complete. Real-match ball tracking and over predictions must remain disabled until a permitted provider delivery endpoint and its actual response schema are verified and mapped. Never invent individual balls from score deltas.
+\end{callout}
+
+The API is authoritative for identity, roles, scoring, prediction decisions, moderation and AI orchestration. MongoDB is the durable source of truth. Redis coordinates transient event fan-out and shared rate limits. The browser is a presentation layer and does not hold provider credentials.
+
+\section{Repository structure and technology}
+\begin{tabularx}{\textwidth}{p{3.4cm}Y}
+\toprule
+\textbf{Path / workspace} & \textbf{Responsibility} \\
+\midrule
+\code{apps/web} / \code{@krikbuzz/web} & React 19, TypeScript and Vite client. \\
+\code{apps/api} / \code{@krikbuzz/api} & Express 5 API, Mongoose services, auth, Redis, WebSocket server and Gemini integration. \\
+\code{packages/contracts} / \code{@krikbuzz/contracts} & Shared Zod request/event schemas and TypeScript types. \\
+\code{docs} & Architecture, API reference, operations, security baseline, test plan, provider integration, local validation and submission status. \\
+\code{docker-compose.yml} & Local MongoDB replica-set service and Redis service. \\
+\bottomrule
+\end{tabularx}
+
+The root package pins Yarn 4.6.0 and requires Node.js 22 or newer. The recorded workstation used Windows PowerShell 5.1, Node.js 26.15.1 and Docker Desktop. The package scripts build shared contracts before API/web compilation.
+
+\section{Architecture and trust boundaries}
+\begin{center}
+\begin{tcolorbox}[width=0.96\textwidth,colback=pale,colframe=line]
+\centering
+\textbf{React + Vite browser}\\[2mm]
+\code{HTTP JSON} and read-only \code{WebSocket}\\[2mm]
+$\Downarrow$\\[2mm]
+\textbf{Express 5 API}\\[2mm]
+Authentication $\cdot$ Validation $\cdot$ Scoring $\cdot$ Predictions $\cdot$ Moderation $\cdot$ AI\\[2mm]
+$\Downarrow$\\[2mm]
+\textbf{MongoDB} \hspace{12mm} \textbf{Redis}\\
+Durable records / replay \hspace{5mm} Pub/sub / rate limits\\[3mm]
+API-only outbound calls to \textbf{CricketData} and \textbf{Gemini}
+\end{tcolorbox}
+\end{center}
+
+\subsection{Responsibilities}
+\begin{itemize}
+\item \textbf{Browser:} fetches match and fan data, submits authenticated actions, consumes realtime events and presents provider data as untrusted text.
+\item \textbf{API:} validates requests, authenticates users, enforces roles, applies domain transitions and controls outbound integrations.
+\item \textbf{MongoDB:} stores users, matches, immutable ball records, predictions, chat, match insights and simulator lease state.
+\item \textbf{Redis:} provides atomic counters, chat sliding-window limits and transient event forwarding between API processes.
+\item \textbf{Gemini:} moderates fan chat and generates selective commentary / Ask the Match responses. Keys remain server-side.
+\end{itemize}
+
+\subsection{Security boundaries}
+Express uses Helmet, an explicit CORS origin allowlist, a bounded JSON body parser, request validation and structured error responses. Public signup hard-codes the \code{fan} role. Admin access is provisioned through server environment configuration and checked against the current database role. Passwords are stored as bcrypt hashes; JWTs use HS256 with issuer, audience and expiry validation. Production configuration requires a non-default JWT secret, TLS MongoDB, TLS Redis and Gemini credentials.
+
+The local Compose services are unauthenticated and do not use TLS. Their ports are bound to loopback for development only. Do not expose local MongoDB or Redis to a shared network or the public internet.
+
+\section{Data model and invariants}
+\begin{longtable}{p{3.1cm}p{5.2cm}p{7.2cm}}
+\toprule
+\textbf{Collection} & \textbf{Core fields} & \textbf{Important invariant} \\
+\midrule
+User & name, normalized unique email, password hash, role & Password hash is excluded from normal reads; public signup cannot choose a role. \\
+Match & source, teams, format, status, innings, score, sequences, prediction lock & One stable match identifier; provider snapshot sequence is separate from ball sequence. \\
+Ball & match/cycle/seq, innings, over position, players, runs, extras, wicket, timestamp & Unique match+sequence and unique provider event key when supplied. \\
+Prediction & match/cycle/innings/over/user, bucket, points, scored state & Compound unique index enforces one prediction per fan per over. \\
+ChatMessage & match, author, bounded text, moderation metadata & Only moderated messages are persisted and published. \\
+MatchInsight & match, source kind/sequence, generated content & Unique source identity prevents duplicate commentary for the same source event. \\
+SimulatorLease & lease owner and expiry & Prevents multiple API processes from advancing the same demo simulator. \\
+\bottomrule
+\end{longtable}
+
+MongoDB indexes are created explicitly during startup. Ball writes and scoreboard updates use a MongoDB transaction. Prediction lock decisions serialize against delivery writes through the match document. The demo simulator uses a database lease so only one API instance advances the demo match.
+
+\section{Cricket scoring engine}
+A delivery is legal unless it contains wides or no-balls. Byes and leg-byes remain legal deliveries. Team runs equal batter runs plus extras. Run rate uses legal balls, not the number of delivery documents. Stored over indexes are zero-based; prediction API over numbers are one-based.
+
+\begin{tabularx}{\textwidth}{p{4.2cm}p{4.2cm}Y}
+\toprule
+\textbf{Delivery type} & \textbf{Legal-ball count} & \textbf{Scoring rule} \\
+\midrule
+Ordinary delivery & +1 & Batter runs count toward team total. \\
+Wide & No increment & Wide extras count; batter runs are disallowed by contract. \\
+No-ball & No increment & No-ball extras count; supported batter runs may be recorded. \\
+Bye / leg-bye & +1 & Extras count; batter runs are not combined on the same delivery. \\
+Penalty extras & Depends on delivery legality & Included in team extras and total. \\
+\bottomrule
+\end{tabularx}
+
+Shared Zod validation rejects impossible or unsupported combinations, inconsistent total-run fields and a legal-delivery flag that disagrees with extras. Wicket validation also checks dismissal-kind restrictions for wides and no-balls.
+
+\section{REST API surface}
+The API uses JSON request/response bodies and consistent error envelopes. The full live contract is maintained in \code{docs/API\_REFERENCE.md}; the table below is a navigation summary, not a replacement for that document.
+\begin{longtable}{p{3.0cm}p{5.2cm}p{7.3cm}}
+\toprule
+\textbf{Method} & \textbf{Route} & \textbf{Purpose / access} \\
+\midrule
+GET & \code{/api/health} & Fixed liveness response; independent of storage. \\
+GET & \code{/api/ready} & Readiness check for MongoDB and configured Redis. \\
+POST & \code{/api/auth/signup} & Creates a fan account; rate-limited and schema-validated. \\
+POST & \code{/api/auth/login} & Verifies credentials and returns a signed token. \\
+GET & \code{/api/auth/me} & Authenticated current-user details. \\
+GET & \code{/api/matches} & Demo and normalized provider-backed match summaries. \\
+GET & \code{/api/matches/:id/balls} & Ball history / replay read; provider records report unavailable until genuine deliveries are imported. \\
+GET/POST & \code{/api/matches/:id/chat} & Read chat / submit moderated fan chat. \\
+GET/POST & \code{/api/matches/:id/predictions} & Read or submit a per-over fan prediction. \\
+GET & \code{/api/matches/:id/leaderboard} & Aggregated persisted points. \\
+POST & \code{/api/matches/:id/ask} & Authenticated, rate-limited Ask the Match. \\
+GET & \code{/api/cricket/live} & Cached CricketData current-match snapshot. \\
+POST & \code{/api/cricket/:id/fantasy-scorecard/inspect} & Admin-only manual provider response-shape inspection; may consume paid credits. \\
+POST & \code{/api/cricket/:id/fantasy-balls/inspect} & Admin-only manual response-shape inspection; may consume paid credits. \\
+\bottomrule
+\end{longtable}
+
+\section{Authentication, authorization and rate limits}
+Signup/login are protected by a distributed fixed-window limiter. The API-wide limiter is applied after health/readiness routes so a Redis outage does not hide liveness. Protected routes require a Bearer token. The API verifies JWT signature, algorithm, issuer, audience and expiry, then loads the current user role from MongoDB so role changes take effect immediately.
+
+Rate-limited protected requests fail closed if the shared Redis store is unavailable. Development without Redis uses documented process-local fallback behavior only where supported. Chat uses a rolling per-fan/per-match allowance; Ask the Match has a per-user request limit. Exact limits and route behavior are documented in the API reference and operations guide.
+
+\section{Realtime delivery and replay}
+The WebSocket endpoint is read-only and scoped to a match with a sequence cursor. A ball event is persisted transactionally before it is published. Each match has monotonically increasing ball sequence values. On reconnect, a client supplies its last applied sequence and the API replays committed events from MongoDB before switching to live delivery.
+
+Redis pub/sub forwards versioned, schema-validated event envelopes between API processes. Each process has an instance identifier so it can ignore its own publication. Redis is not a durable event log: ball replay comes from MongoDB. Chat, commentary and leaderboard records are persisted before broadcast; clients reload those panels after reconnect because transient Redis notifications may be missed.
+
+Socket counts, peer queues, heartbeat state and backpressure controls are process-local. The presence of Redis fan-out in source code does not prove multi-process correctness or production capacity. Those claims require a two-process test and a representative load report.
+
+\section{Demo simulator}
+The demo match is initialized during API startup and advanced by the simulator after the HTTP server begins listening. A MongoDB lease prevents multiple API processes from generating parallel demo streams. Each generated delivery is written through the same scoring and event path used by the domain services, then published through the realtime hub.
+
+The simulator is intentionally separate from provider-backed matches. Demo-generated balls must never be labelled as real provider deliveries. The browser keeps a clearly labelled demo fallback when no fresh active provider fixture is available.
+
+\section{Predictions and leaderboard}
+A fan can submit one bucket for the next unstarted over. The server checks match status, innings, current over and prediction lock state; a compound unique index prevents duplicate submissions under concurrency. At over completion, the actual runs are calculated from stored delivery records.
+
+\begin{tabular}{p{4cm}p{4cm}}
+\toprule
+\textbf{Prediction result} & \textbf{Points} \\
+\midrule
+Exact bucket & 10 \\
+Adjacent bucket & 3 \\
+Other bucket & 0 \\
+\bottomrule
+\end{tabular}
+
+The buckets are \code{0--5}, \code{6--10} and \code{11+}. Leaderboard totals are aggregated from persisted predictions rather than maintained as an unverified browser counter.
+
+\section{Chat moderation and Gemini features}
+Fan chat requires authentication and is validated before moderation. Gemini receives the submitted text as untrusted content and returns a structured moderation result. If credentials are missing, the provider times out, quota is exhausted or the response is malformed, moderation fails closed: the message is not persisted or broadcast.
+
+Commentary is selective (for example, wickets, batter boundaries and completed overs), not a Gemini request for every delivery. The prompt is grounded in persisted match state and recent deliveries; generated commentary is schema-validated and stored as a match insight. Commentary failure is non-fatal to the score event.
+
+Ask the Match retrieves a server-side match snapshot and recent stored deliveries before calling Gemini. The model is instructed to say when the supplied context does not establish an answer. This reduces unsupported answers but does not make model output authoritative. Official score and delivery records remain the source of truth.
+
+\section{CricketData integration and limitations}
+The API calls CricketData's \code{currentMatches} endpoint from the server, validates and normalizes the response, caches it for the configured TTL and upserts fixtures with two teams into MongoDB. Provider keys never enter the browser bundle. The default cache TTL is 20 minutes and is process-local; restarts, multiple replicas and manual inspections can increase provider usage.
+
+The provider current-match feed can supply live score snapshots and a subset of completed fixtures. It is not a complete historical archive. Completed-result UI only displays completed matches included in the current provider response. The dashboard prefers a real Live experience only when a fresh provider response confirms an active fixture; otherwise it uses the labelled Demo fallback. Stale snapshots should not be treated as fresh Live state.
+
+\begin{callout}
+\textbf{Paid API guard.} Fantasy scorecard and ball-by-ball endpoints are separate from the standard snapshot endpoint and may consume paid credits or trigger plan penalties. They are disabled by default, require explicit billing acknowledgement and are exposed only as manual admin inspections. No paid Fantasy endpoint was called during the recorded local validation.
+\end{callout}
+
+The repository contains normalized delivery-ingestion groundwork, including event-key deduplication and canonical event validation. It does not yet contain a verified CricketData-specific mapper or automatic polling route for genuine ball-by-ball data. Do not set ball-level capability flags merely because a provider marks Fantasy as enabled.
+
+\section{Local development and common commands}
+Run from the repository root in PowerShell:
+\begin{lstlisting}
+if (-not (Test-Path .env)) {
+    Copy-Item .env.example .env
+}
+docker compose up -d --wait
+yarn install --immutable
+yarn typecheck
+yarn test
+yarn build
+yarn format:check
+yarn dev
+\end{lstlisting}
+
+Web client: \url{http://localhost:5173}. API: \url{http://localhost:4000}. Local MongoDB host port: 27018. Local Redis host port: 6380. The API resolves the root \code{.env} relative to its module; a manually supplied \code{DOTENV\_CONFIG\_PATH} is not required. Keep the environment file private.
+
+\section{Testing and recorded evidence}
+The operator reported the following local run on 23 December 2026 for the merged-main baseline through PR \#5:
+\begin{tabularx}{\textwidth}{p{5.2cm}p{2.4cm}Y}
+\toprule
+\textbf{Check} & \textbf{Result} & \textbf{Scope} \\
+\midrule
+\code{yarn install --immutable} & PASS & Lockfile-based install. \\
+\code{git diff --check} & PASS & No whitespace errors; Windows line-ending normalization warnings only. \\
+\code{yarn typecheck} & PASS & Root workspace checks. \\
+\code{yarn test} & PASS & 43 tests, zero failures. \\
+\code{yarn build} & PASS & Contracts, API and web production builds. \\
+\code{yarn format:check} & PASS & Prettier check after formatting. \\
+Docker / API smoke checks & PASS & Liveness, readiness, match listing and provider feed route reported successful. \\
+Browser demo smoke test & PASS & Homepage, scoreboard and automatic demo score progression observed. \\
+Provider browser view & PARTIAL & 25 completed results visible; no active live fixture available. \\
+\bottomrule
+\end{tabularx}
+
+Earlier integration evidence includes signup/login/current-user, unauthenticated 401, public signup admin-role rejection, fan prediction, leaderboard reads, a safe Gemini-moderated chat message and persistence after API restart. A five-client, ten-second WebSocket diagnostic reported 5/5 connected, 25 events and zero gaps, duplicates or client errors. Event age was p50 3 ms, p95 4 ms and max 4 ms. This was a small single-process diagnostic, not a production benchmark.
+
+\subsection{Evidence still outstanding}
+\begin{itemize}
+\item A 50-client / 30-second WebSocket run against the final revision.
+\item A two-API-process Redis fan-out and reconnect/replay test.
+\item Browser verification of the final completed-result accordion, keyboard interaction and mobile layout.
+\item Active CricketData Live fixture behavior and explicit stale-cache/provider-error scenarios on the final revision.
+\item Independent Ask the Match and commentary tests, including quota exhaustion and provider failure.
+\item Production deployment, TLS, managed services, backups/restore, monitoring and disaster recovery.
+\end{itemize}
+
+\section{Submission readiness and final gate}
+The repository's implementation guide is a project-authored engineering checklist, not an organizer-issued competition rubric. No separate official organizer brief, scoring rubric or portal requirements were included in the repository materials reviewed. Check the actual organizer portal for required repository/public-demo URLs, video duration and format, file-size limits, team declarations and deadlines.
+
+Before tagging or submitting the final revision:
+\begin{enumerate}
+\item Pull the proposed final-audit branch and run \code{git diff --check}, \code{yarn typecheck}, \code{yarn test}, \code{yarn build} and \code{yarn format:check}.
+\item Confirm the test count and zero-failure result; update the evidence if the count changes.
+\item Run the browser workflow at desktop and mobile widths. Open and close completed results, verify keyboard access and ensure the empty state is readable.
+\item Verify fresh live, upcoming, completed, stale and provider-error scenarios where the feed permits. Do not call paid Fantasy endpoints without explicit approval.
+\item Run the 50-client diagnostic and two-process test if the evaluator expects those performance claims.
+\item Confirm no environment file, key, token, database dump, log or local data is committed.
+\item Capture final screenshots and a short demo recording from the exact revision submitted.
+\end{enumerate}
+
+\section{Safe project description}
+\project{} is a locally validated cricket match-centre prototype with a persistent demo simulator, server-authoritative scoring, fan predictions, moderated chat, leaderboard, sequence-based WebSocket delivery, Redis-backed event forwarding, Gemini match intelligence and a server-side CricketData current-match score-snapshot integration. Completed results are displayed when the provider includes them in its current feed.
+
+Describe limitations accurately: real-match ball-by-ball ingestion is not complete; the provider feed is not a historical archive; no active real live fixture was available in the latest browser session; 50-client capacity and multi-process Redis behavior are not yet verified; and the project is not production-deployed.
+
+\end{document}
