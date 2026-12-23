@@ -2775,3 +2775,25 @@ textarea:focus-visible {
     padding: 0 7px;
   }
 }
+
+
+@media (max-width: 520px) {
+  .completed-match-trigger {
+    padding: 14px;
+  }
+
+  .completed-match-details {
+    padding: 13px 14px 15px;
+  }
+
+  .completed-match-detail-row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  .completed-match-innings-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 5px;
+  }
+}
