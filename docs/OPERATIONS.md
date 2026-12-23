@@ -69,7 +69,7 @@ curl http://localhost:4000/api/ready
 
 Liveness should return HTTP 200 and exactly \`{"status":"ok"}\`. Readiness returns HTTP 200 when MongoDB and configured Redis are ready; otherwise it returns HTTP 503 with \`{"status":"unavailable"}\`.
 
-The API startup sequence connects MongoDB, creates required collection indexes, connects Redis when configured, provisions the optional admin, ensures the demo match exists, attaches the realtime subscriber and WebSocket handler, then starts the HTTP listener and demo simulator. A successful local run on 2026-12-22 is recorded in [Local Validation](LOCAL_VALIDATION.md).
+The API startup sequence connects MongoDB, creates required collection indexes, connects Redis when configured, provisions the optional admin, ensures the demo match exists, attaches the realtime subscriber and WebSocket handler, then starts the HTTP listener and demo simulator. The operator re-ran dependency installation, type-check, tests, production build, formatting, API health/readiness, match listing and the CricketData route on 2026-12-23. The evidence and remaining limits are recorded in [Local Validation](LOCAL_VALIDATION.md).
 
 ## Environment configuration
 
