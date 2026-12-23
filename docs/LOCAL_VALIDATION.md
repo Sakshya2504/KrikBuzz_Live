@@ -1,10 +1,10 @@
 # Local validation report
 
-**Verification date:** 2026-12-22  
+**Latest verification date:** 2026-12-23  
 **Environment:** Windows PowerShell, Node.js 26.15.1, Yarn 4.6.0, Docker Desktop 4.103.0 (Engine 29.10.2)  
 **Repository:** `Sakshya2504/KrikBuzz_Live`, local working copy under `S:\Hackathon\KrikBuzz_Live`
 
-This report records the local checks completed during the development session. It is evidence of the tested local configuration only; it is not a production certification or a claim of production-scale capacity.
+This report preserves the initial 22 December integration evidence and appends the 23 December merged-main regression run. The 23 December checks apply to main through PR #5, not to the separate final-audit branch. Evidence is limited to the tested local configuration; it is not a production certification or a claim of production-scale capacity.
 
 ## Environment and startup
 
@@ -25,7 +25,7 @@ yarn dev
 
 Keep `.env` local and never commit API keys or other secrets.
 
-## Results
+## Initial integration results - 22 December 2026
 
 | Area                               | Result | Evidence / scope                                                                                                                                                                                                                                                       |
 | ---------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -50,7 +50,7 @@ The load script's latency value is event age, calculated from the ball event's `
 
 The safe-message moderation path was exercised end to end and persisted successfully. Ask the Match and generated commentary were not separately measured in the captured run. Gemini availability and quotas depend on the Google AI project and can change; HTTP 429 responses should be treated as provider quota/capacity failures, not as proof that the application code or model identifier is invalid.
 
-## What remains unverified
+## What remained unverified after the initial integration run
 
 The following were not established by this local verification:
 
