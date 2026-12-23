@@ -1,0 +1,296 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=18mm,headheight=15pt,footskip=10mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{parskip}
+\usepackage{enumitem}
+\usepackage{booktabs,tabularx,longtable,array}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\usepackage[table]{xcolor}
+\usepackage{listings}
+\usepackage[most]{tcolorbox}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{titlesec}
+\usepackage{needspace}
+
+\definecolor{navy}{HTML}{102238}
+\definecolor{ink}{HTML}{1D2C3D}
+\definecolor{muted}{HTML}{64748B}
+\definecolor{lime}{HTML}{B8E36B}
+\definecolor{mint}{HTML}{3AAE9C}
+\definecolor{pale}{HTML}{F2F6FA}
+\definecolor{line}{HTML}{D9E2EC}
+\hypersetup{colorlinks=true,linkcolor=mint,urlcolor=mint,pdftitle={KrikBuzz Live - Local Setup and Validation Guide},pdfauthor={KrikBuzz Live Project}}
+\setlist[itemize]{leftmargin=1.5em,itemsep=3pt,topsep=3pt}
+\setlist[enumerate]{leftmargin=1.8em,itemsep=4pt,topsep=4pt}
+\renewcommand{\arraystretch}{1.18}
+\titleformat{\section}{\Large\bfseries\color{navy}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\large\bfseries\color{mint}}{\thesubsection}{0.6em}{}
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\textcolor{navy}{\small\bfseries KRIKBUZZ LIVE}}
+\rhead{\textcolor{muted}{\small LOCAL SETUP GUIDE}}
+\cfoot{\textcolor{muted}{\small Page \thepage\ of \pageref{LastPage}}}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+\lstdefinestyle{terminal}{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{pale},
+  frame=single,
+  rulecolor=\color{line},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  xleftmargin=4pt,
+  xrightmargin=4pt,
+  framesep=6pt,
+  aboveskip=6pt,
+  belowskip=8pt
+}
+\lstset{style=terminal}
+\newtcolorbox{callout}[1][]{colback=pale,colframe=mint,boxrule=0.6pt,arc=2mm,left=2mm,right=2mm,top=1.5mm,bottom=1.5mm,#1}
+\newcommand{\statuspass}{\textcolor{mint}{\bfseries PASS}}
+\newcommand{\project}{\textbf{KrikBuzz Live}}
+\newcommand{\cmd}[1]{\texttt{#1}}
+
+\begin{document}
+\pagenumbering{gobble}
+\begin{titlepage}
+\thispagestyle{empty}
+\pagecolor{navy}\color{white}
+\vspace*{18mm}
+{\large\bfseries LOCAL DEVELOPMENT / TESTING / HANDOFF}\par
+\vspace{18mm}
+{\Huge\bfseries KrikBuzz Live}\par
+\vspace{4mm}
+{\LARGE Local Setup and Validation Guide}\par
+\vspace{10mm}
+{\large Windows PowerShell 5.1, Node.js, Yarn and Docker Compose}\par
+\vfill
+\begin{tcolorbox}[colback=white,colframe=lime,boxrule=0pt,arc=2mm]
+\color{ink}
+\textbf{Purpose}\par
+A reproducible guide for installing, starting and validating the current project revision on a local Windows workstation. The instructions reflect the React/Vite client, Express API, MongoDB replica set, Redis and server-side CricketData snapshot integration actually present in the repository.
+\end{tcolorbox}
+\vspace{8mm}
+{\large\bfseries Documentation snapshot: 23 December 2026}\par
+\vspace{2mm}
+{\small Repository: Sakshya2504/KrikBuzz\_Live}\par
+\vspace{2mm}
+{\small Local path used for validation: S:\textbackslash Hackathon\textbackslash KrikBuzz\_Live}\par
+\vfill
+{\small This document records local development steps. It is not a production deployment, security certification or capacity guarantee.}\par
+\end{titlepage}
+\nopagecolor\color{ink}
+\pagenumbering{arabic}
+\tableofcontents
+\newpage
+
+\section{Project scope and important boundaries}
+\project{} is a local cricket match-centre prototype. It includes a demo simulator, server-authoritative cricket scoring, fan accounts, predictions, moderated chat, a leaderboard, sequence-based WebSocket delivery, Redis pub/sub and Gemini-powered match intelligence.
+
+The real provider integration uses CricketData's current-match score snapshots. It does not currently provide a verified delivery-by-delivery adapter. Real-match ball tracking and over predictions must remain locked until an authorized provider delivery endpoint and its actual payload schema have been mapped and tested. Score snapshots must never be converted into artificial ball events.
+
+\begin{callout}
+\textbf{Local validation boundary:} the operator reported a successful regression run on 23 December 2026: type-check, 43 API tests, production build, formatting check and Git whitespace check passed. Local API routes and the demo browser flow were also exercised. No active live fixture was available in that browser session, so the app correctly remained in Demo fallback.
+\end{callout}
+
+\section{Prerequisites}
+\begin{itemize}
+  \item Windows 10/11 with Windows PowerShell 5.1 or PowerShell 7.
+  \item Node.js 22 or newer. The recorded workstation used Node.js 26.15.1.
+  \item Corepack and the Yarn release pinned in the root package manifest. The repository pins Yarn 4.6.0.
+  \item Docker Desktop with Docker Compose support and virtualization enabled.
+  \item Optional Gemini credentials for moderation, commentary and Ask the Match.
+  \item Optional CricketData credentials for the provider current-match feed.
+\end{itemize}
+
+From PowerShell, confirm the tools:
+\begin{lstlisting}
+node --version
+corepack --version
+yarn --version
+docker --version
+docker compose version
+\end{lstlisting}
+
+\section{Local service map}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.2cm}p{3.6cm}Y}
+\toprule
+Service & Local address & Purpose \\
+\midrule
+Web client & \url{http://localhost:5173} & Vite development server and React user interface. \\
+API & \url{http://localhost:4000} & Express JSON endpoints and WebSocket upgrade endpoint. \\
+MongoDB & \url{127.0.0.1:27018} & Single-node replica set used for transaction-capable local persistence. \\
+Redis & \url{127.0.0.1:6380} & Pub/sub and shared rate-limit state; container listens internally on port 6379. \\
+WebSocket & \url{ws://localhost:4000/ws} & Read-only match delivery stream with a sequence cursor. \\
+\bottomrule
+\end{tabularx}
+
+The Docker Compose file binds MongoDB and Redis to loopback only. Local MongoDB has no authentication or TLS. Local Redis has no authentication or TLS and persistence is disabled. These settings are for local development only; do not expose these services to a shared network or the public internet.
+
+\section{Create the local environment file safely}
+Run the following from the repository root. The guard is important: it does not overwrite an existing .env file or its credentials.
+\begin{lstlisting}
+cd S:\Hackathon\KrikBuzz_Live
+if (-not (Test-Path .env)) {
+    Copy-Item .env.example .env
+}
+notepad .env
+\end{lstlisting}
+
+Keep the root .env private. Never commit it, paste secrets into issue reports, or put server credentials in variables prefixed with VITE\_. The web bundle must not contain Gemini or CricketData API keys.
+
+\subsection{Important environment values}
+\begin{longtable}{p{4.5cm}p{3.0cm}p{8.1cm}}
+\toprule
+\textbf{Variable} & \textbf{Local setting} & \textbf{Notes} \\
+\midrule
+NODE\_ENV & development & Local mode. Production validation is stricter. \\
+API\_PORT & 4000 & Express listener. \\
+CORS\_ORIGINS & http://localhost:5173 & Exact browser origin allowlist. \\
+MONGO\_URI & mongodb://127.0.0.1:27018/krikbuzz?replicaSet=rs0 & Must match Compose host port 27018. \\
+REDIS\_URL & redis://127.0.0.1:6380 & Must match Compose host port 6380. \\
+JWT\_SECRET & local development value & Replace with a unique high-entropy value outside local development. \\
+GEMINI\_API\_KEY & optional & Store only in the API environment. \\
+GEMINI\_MODEL & optional & Must be available to the configured Google AI project. \\
+CRICKET\_API\_ENABLED & false by default & Set true only when a valid provider key is configured. \\
+CRICKET\_API\_KEY & optional & Keep server-side; never prefix with VITE\_. \\
+CRICKET\_API\_CACHE\_TTL\_MS & 1200000 & Default 20-minute process-local cache. \\
+CRICKET\_FANTASY\_API\_ENABLED & false & Paid Fantasy endpoints remain disabled by default. \\
+CRICKET\_FANTASY\_API\_ACKNOWLEDGED & false & Must be explicitly acknowledged before enabling paid Fantasy calls. \\
+\bottomrule
+\end{longtable}
+
+The local configuration notes describe a 100-hit/day current-match allowance and a 20-minute cache that targets approximately 72 refreshes/day for one continuously running API process. Restarts, several API instances and manual refreshes can increase usage. Confirm the actual account plan before relying on a quota estimate.
+
+\section{Start MongoDB and Redis}
+\begin{lstlisting}
+docker compose up -d --wait
+docker compose ps
+docker compose exec redis redis-cli ping
+docker compose exec mongodb mongosh --port 27018 --quiet --eval "printjson(rs.status().members.map(m => ({name:m.name,state:m.stateStr})))"
+\end{lstlisting}
+
+Expected local checks: Redis returns PONG; MongoDB reports replica-set state PRIMARY; both services become healthy. The MongoDB data volume is persistent across container restarts.
+
+\section{Install dependencies and run the project}
+\begin{lstlisting}
+yarn install --immutable
+yarn typecheck
+yarn test
+yarn build
+yarn format:check
+\end{lstlisting}
+
+The root development command starts both application workspaces after building shared contracts:
+\begin{lstlisting}
+yarn dev
+\end{lstlisting}
+
+For separate terminals, run from the repository root:
+\begin{lstlisting}
+yarn workspace @krikbuzz/api dev
+\end{lstlisting}
+\begin{lstlisting}
+yarn workspace @krikbuzz/web dev
+\end{lstlisting}
+
+The API resolves the root .env file relative to its module location. A manually configured DOTENV\_CONFIG\_PATH is not required by the current code. Keep the terminals open while performing browser tests.
+
+\section{API health and read checks}
+Open a second PowerShell window while yarn dev is running:
+\begin{lstlisting}
+Invoke-RestMethod http://localhost:4000/api/health
+Invoke-RestMethod http://localhost:4000/api/ready
+Invoke-RestMethod http://localhost:4000/api/matches
+Invoke-RestMethod http://localhost:4000/api/cricket/live
+\end{lstlisting}
+
+Expected behavior:
+\begin{itemize}
+  \item /api/health returns HTTP 200 and exactly \{ "status": "ok" \}.
+  \item /api/ready returns HTTP 200 while MongoDB and configured Redis are ready; otherwise HTTP 503.
+  \item /api/matches returns the demo match and normalized provider match summaries.
+  \item /api/cricket/live returns a provider snapshot when enabled and reachable. If the provider is disabled or no usable snapshot exists, the API returns a clear unavailable response.
+\end{itemize}
+
+\section{Browser smoke test}
+Open \url{http://localhost:5173} and confirm:
+\begin{enumerate}
+  \item The home page renders without a blank screen.
+  \item The demo scoreboard appears and runs advance automatically.
+  \item The delivery feed updates and navigation remains responsive.
+  \item Sign-in and sign-up forms open and validate user input.
+  \item With no active fresh CricketData live fixture, the clearly labelled Demo fallback is shown.
+  \item When a completed provider list is available, Recent completed real matches appears. Cards should expand and collapse with a readable innings breakdown.
+  \item Calendar dates are not shown in the revised result cards; repeated provider double-hyphen text is normalized before display.
+\end{enumerate}
+
+No active real live fixture was available in the 23 December browser session. The absence of a Live/Demo toggle in that situation is expected: the toggle is only useful when there is an active live fixture to return to.
+
+\section{Authentication, fan actions and AI}
+Use a unique test account. The signup endpoint always creates a fan role; a caller-supplied admin role is rejected. A protected request without a Bearer token returns HTTP 401. Admin simulation is not available to a fan.
+
+The demo match supports one prediction per fan per over. Buckets are 0-5, 6-10 and 11+. Exact bucket prediction earns 10 points, an adjacent bucket earns 3 points, and a non-adjacent bucket earns 0. The first delivery of an over locks prediction submission.
+
+Chat is authenticated and moderated by Gemini. Moderation fails closed if credentials, quota or provider response validation are unavailable. Ask the Match uses a server-retrieved match context; AI output is generated text and must not be treated as an official scorecard.
+
+\section{CricketData and paid endpoint boundary}
+The standard integration uses the provider currentMatches snapshot endpoint. It can display a current score and completed records returned by that feed, but it is not an all-time match-results archive. A stale cache is labelled as cached; the final-audit client change prevents stale live fixtures from being treated as fresh Live mode.
+
+Fantasy scorecard and ball-by-ball endpoints are separate and may incur paid credits or plan penalties. They are disabled by default, admin-only and manual. Do not enable them during routine testing. Do not synthesize balls from score snapshots. Real-match tracker and over predictions must stay locked until a verified delivery adapter has been implemented and tested.
+
+\section{WebSocket recovery and optional load check}
+The demo feed uses a read-only WebSocket. The sequence cursor is exclusive: a client connecting with since=N should receive committed events with sequence greater than N, in order. On reconnect, MongoDB provides durable replay; Redis pub/sub is transient cross-process forwarding.
+
+Basic URL example:
+\begin{lstlisting}
+ws://localhost:4000/ws?matchId=demo&since=0
+\end{lstlisting}
+
+The operator previously ran a five-client, ten-second local diagnostic: 5/5 connected, 25 events, zero gaps, duplicates or errors. Reported event age was p50 3 ms, p95 4 ms and maximum 4 ms. This is a small single-API diagnostic, not production capacity evidence.
+
+Optional default test (50 clients, 30 seconds):
+\begin{lstlisting}
+yarn workspace @krikbuzz/api load:ws
+\end{lstlisting}
+
+The script's metric is event age from the stored occurredAt timestamp to the client's clock. It is not pure network latency. A successful one-process run does not prove multi-instance Redis fan-out.
+
+\section{Troubleshooting}
+\begin{tabularx}{\textwidth}{p{4.1cm}Y}
+\toprule
+\textbf{Symptom} & \textbf{Action} \\
+\midrule
+API cannot connect to MongoDB & Check that Compose is healthy, the replica set is PRIMARY and MONGO\_URI uses host port 27018 with replicaSet=rs0. \\
+Readiness returns 503 & Verify MongoDB and, when configured, both Redis command and subscriber clients. \\
+Browser shows API offline & Check the API terminal, API port 4000, browser origin and CORS\_ORIGINS. \\
+No CricketData fixtures & Check CRICKET\_API\_ENABLED and server-side key presence without printing its value. The provider may legitimately return no current fixtures. \\
+Demo shown while provider data is cached & Cached snapshots are not fresh live confirmation. The demo fallback is intentional when the feed is stale or no live fixture exists. \\
+Gemini returns unavailable or 429 & Confirm the configured model and project quota. Do not log the API key. \\
+Yarn not found in PowerShell & Confirm Corepack/Yarn activation. A workstation-specific PATH workaround may be used only if the global Yarn shim is broken. \\
+\bottomrule
+\end{tabularx}
+
+\section{Final release checklist}
+\begin{itemize}
+  \item Run \cmd{git diff -{}-check}, yarn typecheck, yarn test, yarn build and yarn format:check on the final merged commit.
+  \item Confirm 43 or more tests with zero failures, and explain any intentional test-count change.
+  \item Verify the completed result accordion, keyboard behavior and mobile layout.
+  \item Verify live, upcoming, completed and stale-cache behavior when provider fixtures permit.
+  \item Verify no .env file, API key, token, local database or log is staged or committed.
+  \item Capture final screenshots and a short recording from the same revision that will be submitted.
+  \item Check the actual organizer portal for public demo URL, video format, duration, file size, team details and deadline requirements. The repository's implementation guide is a project-authored checklist, not an official organizer rulebook.
+\end{itemize}
+
+\begin{callout}
+\textbf{Production boundary:} local Compose uses unauthenticated MongoDB and Redis on loopback. Production requires HTTPS ingress, authenticated TLS MongoDB and Redis, a secret manager, backups and restore testing, monitoring, alerting, dependency/container scanning, multi-process verification and an incident-response procedure. No production cloud deployment is included in this repository.
+\end{callout}
+
+\end{document}

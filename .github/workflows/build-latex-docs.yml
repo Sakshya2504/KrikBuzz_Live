@@ -1,0 +1,58 @@
+name: Build LaTeX handoff PDFs
+
+on:
+  push:
+    branches:
+      - submission/final-audit-and-latex-docs
+      - main
+    paths:
+      - "KrikBuzz_Live_Local_Setup_Guide.tex"
+      - "Krikbuzz_Live_Implementation_Guide.tex"
+      - ".github/workflows/build-latex-docs.yml"
+  pull_request:
+    paths:
+      - "KrikBuzz_Live_Local_Setup_Guide.tex"
+      - "Krikbuzz_Live_Implementation_Guide.tex"
+      - ".github/workflows/build-latex-docs.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Compile setup and implementation PDFs
+        uses: xu-cheng/latex-action@v3
+        with:
+          root_file: |
+            KrikBuzz_Live_Local_Setup_Guide.tex
+            Krikbuzz_Live_Implementation_Guide.tex
+          latexmk_use_xelatex: false
+
+      - name: Upload compiled PDF artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: krikbuzz-latex-pdfs
+          path: |
+            KrikBuzz_Live_Local_Setup_Guide.pdf
+            Krikbuzz_Live_Implementation_Guide.pdf
+          if-no-files-found: error
+
+      - name: Commit refreshed PDFs to the source branch
+        if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+        env:
+          BRANCH_NAME: ${{ github.event.pull_request.head.ref || github.ref_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add KrikBuzz_Live_Local_Setup_Guide.pdf Krikbuzz_Live_Implementation_Guide.pdf
+          if git diff --cached --quiet; then
+            echo "Compiled PDFs are already current."
+          else
+            git commit -m "Build LaTeX handoff PDFs"
+            git push origin "HEAD:${BRANCH_NAME}"
+          fi

@@ -373,8 +373,10 @@ export default function App() {
   const completedExternalMatches = externalMatches.filter(
     (item) => externalMatchState(item) === "COMPLETED",
   );
+  // Stale provider snapshots remain labelled and available for results, but
+  // must not be presented as an active live match.
   const hasLiveExternalMatches =
-    !externalFeedError && liveExternalMatches.length > 0;
+    !externalFeedError && !externalFeedStale && liveExternalMatches.length > 0;
   const showLiveMode = experienceMode === "auto" && hasLiveExternalMatches;
   const showDemoMode =
     experienceMode === "demo" || (!externalFeedLoading && !showLiveMode);
@@ -1382,10 +1384,11 @@ export default function App() {
                           >
                             {state}
                           </span>
-                          <strong>{item.name}</strong>
+                          <strong>{cleanProviderText(item.name)}</strong>
                           <span className="external-match-meta">
-                            {item.matchType?.toUpperCase() ?? "CRICKET"} ·{" "}
-                            {item.teams.join(" vs ") || "Teams to be announced"}
+                            {cleanProviderText(item.matchType?.toUpperCase() ?? "CRICKET")} ·{" "}
+                            {item.teams.map(cleanProviderText).join(" vs ") ||
+                              "Teams to be announced"}
                           </span>
                           <span className="external-match-capability">
                             {item.fantasyEnabled
@@ -1421,14 +1424,18 @@ export default function App() {
                           {externalMatchState(selectedExternalMatch)}
                         </span>
                         <span>
-                          {selectedExternalMatch.matchType?.toUpperCase() ??
-                            "CRICKET"}
+                          {cleanProviderText(
+                            selectedExternalMatch.matchType?.toUpperCase() ??
+                              "CRICKET",
+                          )}
                         </span>
                       </div>
-                      <h3>{selectedExternalMatch.name}</h3>
+                      <h3>{cleanProviderText(selectedExternalMatch.name)}</h3>
                       <p className="external-detail-status">
-                        {selectedExternalMatch.status ??
-                          "Match status not supplied"}
+                        {cleanProviderText(
+                          selectedExternalMatch.status ??
+                            "Match status not supplied",
+                        )}
                       </p>
                       <div className="external-team-row">
                         {(selectedExternalMatch.teams.length > 0
@@ -1439,10 +1446,12 @@ export default function App() {
                         ).map((team, index) => (
                           <span key={team}>
                             <b>
-                              {selectedExternalMatch.teamInfo[index]
-                                ?.shortName ?? initials(team)}
+                              {cleanProviderText(
+                                selectedExternalMatch.teamInfo[index]
+                                  ?.shortName ?? initials(team),
+                              )}
                             </b>
-                            {team}
+                            {cleanProviderText(team)}
                           </span>
                         ))}
                       </div>
@@ -1454,7 +1463,9 @@ export default function App() {
                               key={score.inning ?? String(index)}
                             >
                               <span>
-                                {score.inning ?? "INNINGS " + String(index + 1)}
+                                {cleanProviderText(
+                                  score.inning ?? "INNINGS " + String(index + 1),
+                                )}
                               </span>
                               <strong>{externalScoreLabel(score)}</strong>
                               <small>
@@ -1472,7 +1483,9 @@ export default function App() {
                       </div>
                       <div className="external-detail-footer">
                         <span>
-                          {selectedExternalMatch.venue ?? "Venue not supplied"}
+                          {cleanProviderText(
+                            selectedExternalMatch.venue ?? "Venue not supplied",
+                          )}
                         </span>
                       </div>
                       <p className="external-provider-note">
@@ -1517,7 +1530,9 @@ export default function App() {
                     <span className="external-live-crest">
                       {initials(externalTeamNames[0] ?? "Team 1")}
                     </span>
-                    <strong>{externalTeamNames[0] ?? "Team 1"}</strong>
+                    <strong>
+                      {cleanProviderText(externalTeamNames[0] ?? "Team 1")}
+                    </strong>
                     <b>
                       {externalScoreLabel(
                         externalTeamScore(0) ?? {
@@ -1537,7 +1552,7 @@ export default function App() {
 
                   <div className="external-live-score-centre">
                     <p id="external-live-score-title">
-                      {selectedExternalMatch.name}
+                      {cleanProviderText(selectedExternalMatch.name)}
                     </p>
                     <strong>
                       {currentExternalScore
@@ -1550,9 +1565,11 @@ export default function App() {
                         : "SCORE NOT AVAILABLE"}
                     </span>
                     <small>
-                      {currentExternalScore?.inning ??
-                        selectedExternalMatch.status ??
-                        "Match score"}
+                      {cleanProviderText(
+                        currentExternalScore?.inning ??
+                          selectedExternalMatch.status ??
+                          "Match score",
+                      )}
                     </small>
                   </div>
 
@@ -1563,7 +1580,9 @@ export default function App() {
                     <span className="external-live-crest">
                       {initials(externalTeamNames[1] ?? "Team 2")}
                     </span>
-                    <strong>{externalTeamNames[1] ?? "Team 2"}</strong>
+                    <strong>
+                      {cleanProviderText(externalTeamNames[1] ?? "Team 2")}
+                    </strong>
                     <b>
                       {externalScoreLabel(
                         externalTeamScore(1) ?? {
@@ -1584,12 +1603,18 @@ export default function App() {
 
                 <div className="external-live-score-footer">
                   <span>
-                    {selectedExternalMatch.venue ?? "Venue not supplied"}
+                    {cleanProviderText(
+                      selectedExternalMatch.venue ?? "Venue not supplied",
+                    )}
                   </span>
                   <span>
-                    {selectedExternalMatch.matchType?.toUpperCase() ??
-                      "CRICKET"}{" "}
-                    · {selectedExternalMatch.status ?? "Status unavailable"}
+                    {cleanProviderText(
+                      selectedExternalMatch.matchType?.toUpperCase() ?? "CRICKET",
+                    )}{" "}
+                    ·{" "}
+                    {cleanProviderText(
+                      selectedExternalMatch.status ?? "Status unavailable",
+                    )}
                   </span>
                   <span>
                     {externalFeedStale
@@ -1620,7 +1645,7 @@ export default function App() {
                     </p>
                   </div>
                   <span className="external-match-context">
-                    {selectedExternalMatch.name}
+                    {cleanProviderText(selectedExternalMatch.name)}
                   </span>
                 </div>
 
@@ -2064,7 +2089,7 @@ export default function App() {
           </>
         )}
 
-        {!externalFeedLoading && completedExternalMatches.length > 0 && (
+        {!externalFeedLoading && !externalFeedError && (
           <section
             className="external-feed-section completed-results-section"
             aria-labelledby="completed-results-title"
@@ -2078,19 +2103,27 @@ export default function App() {
                   Recent completed real matches
                 </h2>
                 <p className="external-feed-subtitle">
-                  Completed results from CricketData stay available whether you
-                  are exploring live cricket or the demo simulator.
+                  {externalFeedStale
+                    ? "Showing the last cached CricketData results. They may be out of date."
+                    : "Completed results from CricketData stay available whether you are exploring live cricket or the demo simulator."}
                 </p>
               </div>
               <span className="external-feed-status feed-available">
                 <i /> {completedExternalMatches.length} COMPLETED
+                {externalFeedStale ? " · CACHED" : ""}
               </span>
             </div>
             <div
               className="external-match-list completed-match-list"
               aria-label="Recent completed real cricket matches"
             >
-              {completedExternalMatches.map((item) => {
+              {completedExternalMatches.length === 0 ? (
+                <div className="external-score-empty">
+                  No completed matches are included in the provider's current
+                  feed yet.
+                </div>
+              ) : (
+                completedExternalMatches.map((item) => {
                 const isExpanded = expandedCompletedMatchId === item.id;
 
                 return (
@@ -2199,7 +2232,8 @@ export default function App() {
                     )}
                   </article>
                 );
-              })}
+                })
+              )}
             </div>
             <p className="external-provider-note">
               Source: CricketData.org · This section shows completed matches

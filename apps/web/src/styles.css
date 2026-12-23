@@ -2776,6 +2776,7 @@ textarea:focus-visible {
   }
 }
 
+
 @media (max-width: 520px) {
   .completed-match-trigger {
     padding: 14px;

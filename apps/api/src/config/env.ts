@@ -8,6 +8,9 @@ const projectRoot = resolve(
   "../../../..",
 );
 
+const withinBcryptLimit = (value: string): boolean =>
+  new TextEncoder().encode(value).byteLength <= 72;
+
 loadEnv({
   path: resolve(projectRoot, ".env"),
 });
@@ -24,13 +27,19 @@ const environmentSchema = z
     MONGO_URI: z
       .string()
       .min(1)
-      .default("mongodb://127.0.0.1:27017/krikbuzz?replicaSet=rs0"),
+      .default("mongodb://127.0.0.1:27018/krikbuzz?replicaSet=rs0"),
     JWT_SECRET: z
       .string()
       .min(32)
       .default("development-only-secret-change-before-deploy-2026"),
     ADMIN_EMAIL: z.string().email().or(z.literal("")).default(""),
-    ADMIN_PASSWORD: z.string().min(12).max(72).or(z.literal("")).default(""),
+    ADMIN_PASSWORD: z
+      .string()
+      .min(12)
+      .max(72)
+      .refine(withinBcryptLimit, "ADMIN_PASSWORD must be at most 72 UTF-8 bytes.")
+      .or(z.literal(""))
+      .default(""),
     GEMINI_API_KEY: z.string().default(""),
     GEMINI_MODEL: z.string().trim().default(""),
     CRICKET_API_ENABLED: z
