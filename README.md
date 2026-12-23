@@ -13,7 +13,7 @@ All five implementation segments are committed to the \`main\` branch. This sepa
 | 3          | Demo simulator, WebSocket replay, predictions, leaderboard and moderated chat                                                                | Implemented                                                                                 |
 | 4          | Responsive match centre, fan interactions and Gemini match intelligence                                                                      | Implemented                                                                                 |
 | 5          | Redis pub/sub, shared rate limits, load-test tooling and operational documentation                                                           | Implemented                                                                                 |
-| Validation | Baseline local install, type-check, API tests, Docker services, API, auth, prediction, Gemini moderation, persistence and WebSocket recovery | Recorded locally on 2026-12-22; final merged changes still require a fresh verification run |
+| Validation | Local install, type-check, 43 API tests, production build, formatting, Docker/API smoke checks and demo browser flow | Merged-main baseline reported passing on 2026-12-23; final-audit branch still needs local verification |
 
 ## Real-match feed and completed results
 
@@ -169,11 +169,9 @@ Committed balls and scoreboard changes are written transactionally to MongoDB be
 
 ## Validation and production readiness
 
-The operator reported a final local regression run on 2026-12-23: `yarn typecheck`, `yarn test` (43 passed, 0 failed), `yarn build`, `yarn format:check`, and `git diff --check` all passed. Docker startup, API liveness/readiness, match listing and the CricketData feed route also succeeded. The browser displayed the demo scoreboard and 25 provider-reported completed results; no active real live fixture was available during that session, so Live mode could not be exercised. See [Local Validation](docs/LOCAL_VALIDATION.md) for scope and evidence.
+The operator reported a merged-main regression run on 2026-12-23: immutable dependency installation, workspace type-check, 43 API tests (0 failures), production build, formatting check and Git whitespace check passed. Docker/API startup, health/readiness, match/provider routes and the demo browser flow also succeeded. No active real CricketData fixture was available during that browser session. The latest final-audit branch adds stale-feed and provider-display hardening; it is not yet locally verified. See [Local Validation](docs/LOCAL_VALIDATION.md) and [Submission Readiness](docs/SUBMISSION_READINESS.md).
 
-The latest final-audit branch adds a stale-provider safeguard and further provider-text/empty-state polish. Those branch changes must be checked locally and merged before creating the final submission tag.
-
-No production cloud environment, application container image, CI/CD workflow, managed database, backup plan, monitoring dashboard or disaster-recovery exercise is included. The recorded five-client WebSocket run is not a 50-client capacity benchmark and does not establish multi-instance Redis behavior.
+No production cloud environment, managed database, backup plan, monitoring dashboard or disaster-recovery exercise is included. The recorded five-client WebSocket run is not a 50-client capacity benchmark and does not establish multi-instance Redis behavior.
 
 ## Submission packaging
 
@@ -192,7 +190,5 @@ The repository's implementation guide includes a project-authored acceptance che
 - [Local Setup Guide (PDF)](KrikBuzz_Live_Local_Setup_Guide.pdf)
 - [Implementation Guide (PDF)](Krikbuzz_Live_Implementation_Guide.pdf)
 - [Submission Readiness Matrix](docs/SUBMISSION_READINESS.md)
-- [Local Setup Guide (LaTeX source)](KrikBuzz_Live_Local_Setup_Guide.tex)
-- [Implementation Guide (LaTeX source)](Krikbuzz_Live_Implementation_Guide.tex)
 - [Contributing](CONTRIBUTING.md)
 - [Segment Review Records](docs/)
