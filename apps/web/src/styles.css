@@ -2566,6 +2566,135 @@ textarea:focus-visible {
   letter-spacing: 0.08em;
 }
 
+.completed-match-list {
+  max-height: 540px;
+  align-content: start;
+}
+
+.completed-match-card {
+  display: block;
+  overflow: hidden;
+  padding: 0;
+  transition:
+    border-color 160ms ease,
+    background 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.completed-match-card.completed-match-expanded {
+  border-color: rgba(120, 227, 215, 0.48);
+  background: rgba(13, 34, 43, 0.72);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.16);
+}
+
+.completed-match-trigger {
+  display: grid;
+  width: 100%;
+  gap: 9px;
+  padding: 16px 18px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+.completed-match-trigger:hover {
+  background: rgba(120, 227, 215, 0.045);
+}
+
+.completed-match-trigger:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: -3px;
+}
+
+.completed-match-trigger strong {
+  color: #f0f5fb;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.completed-match-trigger .external-match-meta {
+  font-size: 9px;
+}
+
+.completed-match-trigger .external-match-scoreline {
+  font-size: 11px;
+  line-height: 1.6;
+  white-space: normal;
+}
+
+.completed-match-trigger .external-match-capability {
+  font-size: 9px;
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+
+.completed-match-action {
+  justify-self: start;
+  color: var(--mint);
+  font-size: 8px;
+  font-weight: 850;
+  letter-spacing: 0.1em;
+}
+
+.completed-match-details {
+  display: grid;
+  gap: 12px;
+  padding: 15px 18px 18px;
+  border-top: 1px solid rgba(120, 227, 215, 0.14);
+  background: rgba(3, 10, 18, 0.24);
+}
+
+.completed-match-detail-row {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+
+.completed-match-detail-row > span,
+.completed-match-innings > span {
+  color: #8496aa;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.completed-match-detail-row > strong {
+  color: #dce7f2;
+  font-size: 10px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.completed-match-innings {
+  display: grid;
+  gap: 8px;
+}
+
+.completed-match-innings-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(166, 189, 218, 0.1);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.completed-match-innings-row span {
+  color: #9aaabe;
+  font-size: 9px;
+}
+
+.completed-match-innings-row strong {
+  color: var(--lime);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Verified external delivery tracker and real-match prediction card */
 .external-live-features {
   display: grid;
@@ -2644,5 +2773,27 @@ textarea:focus-visible {
   .experience-mode-button {
     font-size: 6px;
     padding: 0 7px;
+  }
+}
+
+
+@media (max-width: 520px) {
+  .completed-match-trigger {
+    padding: 14px;
+  }
+
+  .completed-match-details {
+    padding: 13px 14px 15px;
+  }
+
+  .completed-match-detail-row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  .completed-match-innings-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 5px;
   }
 }
