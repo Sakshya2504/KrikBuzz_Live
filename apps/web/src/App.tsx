@@ -280,6 +280,10 @@ function externalScoreLabel(score: ExternalScore): string {
     : String(score.runs) + "/" + String(score.wickets);
 }
 
+function cleanProviderText(value: string): string {
+  return value.replace(/\\s*--+\\s*/g, " ").replace(/\\s+/g, " ").trim();
+}
+
 function providerUpdatedLabel(value: string | null): string {
   if (!value) return "Update time unavailable";
   const date = new Date(value);
@@ -2111,10 +2115,11 @@ export default function App() {
                       <span className="external-state-tag state-completed">
                         COMPLETED
                       </span>
-                      <strong>{item.name}</strong>
+                      <strong>{cleanProviderText(item.name)}</strong>
                       <span className="external-match-meta">
                         {item.matchType?.toUpperCase() ?? "CRICKET"} ·{" "}
-                        {item.teams.join(" vs ") || "Teams not supplied"}
+                        {item.teams.map(cleanProviderText).join(" vs ") ||
+                          "Teams not supplied"}
                       </span>
                       <span className="external-match-scoreline">
                         {item.score.length > 0
@@ -2131,7 +2136,7 @@ export default function App() {
                           : "Final score not supplied"}
                       </span>
                       <span className="external-match-capability">
-                        {item.status ?? "Match completed"}
+                        {cleanProviderText(item.status ?? "Match completed")}
                       </span>
                       <span className="completed-match-action">
                         {isExpanded ? "HIDE DETAILS" : "VIEW DETAILS"}
@@ -2144,11 +2149,15 @@ export default function App() {
                       >
                         <div className="completed-match-detail-row">
                           <span>Result</span>
-                          <strong>{item.status ?? "Match completed"}</strong>
+                          <strong>
+                            {cleanProviderText(item.status ?? "Match completed")}
+                          </strong>
                         </div>
                         <div className="completed-match-detail-row">
                           <span>Venue</span>
-                          <strong>{item.venue ?? "Venue not supplied"}</strong>
+                          <strong>
+                            {cleanProviderText(item.venue ?? "Venue not supplied")}
+                          </strong>
                         </div>
                         <div className="completed-match-detail-row">
                           <span>Format</span>
@@ -2162,7 +2171,11 @@ export default function App() {
                                 className="completed-match-innings-row"
                                 key={score.inning ?? index}
                               >
-                                <span>{score.inning ?? "Innings " + (index + 1)}</span>
+                                <span>
+                                  {cleanProviderText(
+                                    score.inning ?? "Innings " + (index + 1),
+                                  )}
+                                </span>
                                 <strong>
                                   {externalScoreLabel(score)}
                                   {score.overs ? " (" + score.overs + " ov)" : ""}
