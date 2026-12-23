@@ -6,13 +6,13 @@ KrikBuzz Live is a mobile-first cricket match centre built with React, TypeScrip
 
 All five implementation segments are committed to the \`main\` branch. This separates implementation completion from the local runtime checks recorded in [Local Validation](docs/LOCAL_VALIDATION.md); it is not a production certification.
 
-| Segment    | Scope                                                                                                                                        | Status                                                                                      |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| 1          | Monorepo, client shell, API foundation and security defaults                                                                                 | Implemented                                                                                 |
-| 2          | MongoDB persistence, authentication, roles, match reads and scoring engine                                                                   | Implemented                                                                                 |
-| 3          | Demo simulator, WebSocket replay, predictions, leaderboard and moderated chat                                                                | Implemented                                                                                 |
-| 4          | Responsive match centre, fan interactions and Gemini match intelligence                                                                      | Implemented                                                                                 |
-| 5          | Redis pub/sub, shared rate limits, load-test tooling and operational documentation                                                           | Implemented                                                                                 |
+| Segment    | Scope                                                                                                                | Status                                                                                                 |
+| ---------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| 1          | Monorepo, client shell, API foundation and security defaults                                                         | Implemented                                                                                            |
+| 2          | MongoDB persistence, authentication, roles, match reads and scoring engine                                           | Implemented                                                                                            |
+| 3          | Demo simulator, WebSocket replay, predictions, leaderboard and moderated chat                                        | Implemented                                                                                            |
+| 4          | Responsive match centre, fan interactions and Gemini match intelligence                                              | Implemented                                                                                            |
+| 5          | Redis pub/sub, shared rate limits, load-test tooling and operational documentation                                   | Implemented                                                                                            |
 | Validation | Local install, type-check, 43 API tests, production build, formatting, Docker/API smoke checks and demo browser flow | Merged-main baseline reported passing on 2026-12-23; final-audit branch still needs local verification |
 
 ## Real-match feed and completed results

@@ -1386,7 +1386,10 @@ export default function App() {
                           </span>
                           <strong>{cleanProviderText(item.name)}</strong>
                           <span className="external-match-meta">
-                            {cleanProviderText(item.matchType?.toUpperCase() ?? "CRICKET")} ·{" "}
+                            {cleanProviderText(
+                              item.matchType?.toUpperCase() ?? "CRICKET",
+                            )}{" "}
+                            ·{" "}
                             {item.teams.map(cleanProviderText).join(" vs ") ||
                               "Teams to be announced"}
                           </span>
@@ -1464,7 +1467,8 @@ export default function App() {
                             >
                               <span>
                                 {cleanProviderText(
-                                  score.inning ?? "INNINGS " + String(index + 1),
+                                  score.inning ??
+                                    "INNINGS " + String(index + 1),
                                 )}
                               </span>
                               <strong>{externalScoreLabel(score)}</strong>
@@ -1609,7 +1613,8 @@ export default function App() {
                   </span>
                   <span>
                     {cleanProviderText(
-                      selectedExternalMatch.matchType?.toUpperCase() ?? "CRICKET",
+                      selectedExternalMatch.matchType?.toUpperCase() ??
+                        "CRICKET",
                     )}{" "}
                     ·{" "}
                     {cleanProviderText(
@@ -2124,114 +2129,116 @@ export default function App() {
                 </div>
               ) : (
                 completedExternalMatches.map((item) => {
-                const isExpanded = expandedCompletedMatchId === item.id;
+                  const isExpanded = expandedCompletedMatchId === item.id;
 
-                return (
-                  <article
-                    className={
-                      "external-match-option completed-match-card" +
-                      (isExpanded ? " completed-match-expanded" : "")
-                    }
-                    key={item.id}
-                  >
-                    <button
-                      className="completed-match-trigger"
-                      type="button"
-                      aria-expanded={isExpanded}
-                      aria-controls={"completed-match-details-" + item.id}
-                      onClick={() =>
-                        setExpandedCompletedMatchId(isExpanded ? null : item.id)
+                  return (
+                    <article
+                      className={
+                        "external-match-option completed-match-card" +
+                        (isExpanded ? " completed-match-expanded" : "")
                       }
+                      key={item.id}
                     >
-                      <span className="external-state-tag state-completed">
-                        COMPLETED
-                      </span>
-                      <strong>{cleanProviderText(item.name)}</strong>
-                      <span className="external-match-meta">
-                        {cleanProviderText(
-                          item.matchType?.toUpperCase() ?? "CRICKET",
-                        )}{" "}
-                        ·{" "}
-                        {item.teams.map(cleanProviderText).join(" vs ") ||
-                          "Teams not supplied"}
-                      </span>
-                      <span className="external-match-scoreline">
-                        {item.score.length > 0
-                          ? item.score
-                              .map(
-                                (score) =>
-                                  (score.inning
-                                    ? cleanProviderText(score.inning) + ": "
-                                    : "") +
-                                  externalScoreLabel(score) +
-                                  (score.overs
-                                    ? " (" + score.overs + " ov)"
-                                    : ""),
-                              )
-                              .join("  ·  ")
-                          : "Final score not supplied"}
-                      </span>
-                      <span className="external-match-capability">
-                        {cleanProviderText(item.status ?? "Match completed")}
-                      </span>
-                      <span className="completed-match-action">
-                        {isExpanded ? "HIDE DETAILS" : "VIEW DETAILS"}
-                      </span>
-                    </button>
-                    {isExpanded && (
-                      <div
-                        className="completed-match-details"
-                        id={"completed-match-details-" + item.id}
+                      <button
+                        className="completed-match-trigger"
+                        type="button"
+                        aria-expanded={isExpanded}
+                        aria-controls={"completed-match-details-" + item.id}
+                        onClick={() =>
+                          setExpandedCompletedMatchId(
+                            isExpanded ? null : item.id,
+                          )
+                        }
                       >
-                        <div className="completed-match-detail-row">
-                          <span>Result</span>
-                          <strong>
-                            {cleanProviderText(
-                              item.status ?? "Match completed",
-                            )}
-                          </strong>
-                        </div>
-                        <div className="completed-match-detail-row">
-                          <span>Venue</span>
-                          <strong>
-                            {cleanProviderText(
-                              item.venue ?? "Venue not supplied",
-                            )}
-                          </strong>
-                        </div>
-                        <div className="completed-match-detail-row">
-                          <span>Format</span>
-                          <strong>
-                            {item.matchType?.toUpperCase() ?? "CRICKET"}
-                          </strong>
-                        </div>
-                        {item.score.length > 0 && (
-                          <div className="completed-match-innings">
-                            <span>INNINGS SCORECARD</span>
-                            {item.score.map((score, index) => (
-                              <div
-                                className="completed-match-innings-row"
-                                key={score.inning ?? index}
-                              >
-                                <span>
-                                  {cleanProviderText(
-                                    score.inning ?? "Innings " + (index + 1),
-                                  )}
-                                </span>
-                                <strong>
-                                  {externalScoreLabel(score)}
-                                  {score.overs
-                                    ? " (" + score.overs + " ov)"
-                                    : ""}
-                                </strong>
-                              </div>
-                            ))}
+                        <span className="external-state-tag state-completed">
+                          COMPLETED
+                        </span>
+                        <strong>{cleanProviderText(item.name)}</strong>
+                        <span className="external-match-meta">
+                          {cleanProviderText(
+                            item.matchType?.toUpperCase() ?? "CRICKET",
+                          )}{" "}
+                          ·{" "}
+                          {item.teams.map(cleanProviderText).join(" vs ") ||
+                            "Teams not supplied"}
+                        </span>
+                        <span className="external-match-scoreline">
+                          {item.score.length > 0
+                            ? item.score
+                                .map(
+                                  (score) =>
+                                    (score.inning
+                                      ? cleanProviderText(score.inning) + ": "
+                                      : "") +
+                                    externalScoreLabel(score) +
+                                    (score.overs
+                                      ? " (" + score.overs + " ov)"
+                                      : ""),
+                                )
+                                .join("  ·  ")
+                            : "Final score not supplied"}
+                        </span>
+                        <span className="external-match-capability">
+                          {cleanProviderText(item.status ?? "Match completed")}
+                        </span>
+                        <span className="completed-match-action">
+                          {isExpanded ? "HIDE DETAILS" : "VIEW DETAILS"}
+                        </span>
+                      </button>
+                      {isExpanded && (
+                        <div
+                          className="completed-match-details"
+                          id={"completed-match-details-" + item.id}
+                        >
+                          <div className="completed-match-detail-row">
+                            <span>Result</span>
+                            <strong>
+                              {cleanProviderText(
+                                item.status ?? "Match completed",
+                              )}
+                            </strong>
                           </div>
-                        )}
-                      </div>
-                    )}
-                  </article>
-                );
+                          <div className="completed-match-detail-row">
+                            <span>Venue</span>
+                            <strong>
+                              {cleanProviderText(
+                                item.venue ?? "Venue not supplied",
+                              )}
+                            </strong>
+                          </div>
+                          <div className="completed-match-detail-row">
+                            <span>Format</span>
+                            <strong>
+                              {item.matchType?.toUpperCase() ?? "CRICKET"}
+                            </strong>
+                          </div>
+                          {item.score.length > 0 && (
+                            <div className="completed-match-innings">
+                              <span>INNINGS SCORECARD</span>
+                              {item.score.map((score, index) => (
+                                <div
+                                  className="completed-match-innings-row"
+                                  key={score.inning ?? index}
+                                >
+                                  <span>
+                                    {cleanProviderText(
+                                      score.inning ?? "Innings " + (index + 1),
+                                    )}
+                                  </span>
+                                  <strong>
+                                    {externalScoreLabel(score)}
+                                    {score.overs
+                                      ? " (" + score.overs + " ov)"
+                                      : ""}
+                                  </strong>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </article>
+                  );
                 })
               )}
             </div>

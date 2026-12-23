@@ -37,7 +37,10 @@ const environmentSchema = z
       .string()
       .min(12)
       .max(72)
-      .refine(withinBcryptLimit, "ADMIN_PASSWORD must be at most 72 UTF-8 bytes.")
+      .refine(
+        withinBcryptLimit,
+        "ADMIN_PASSWORD must be at most 72 UTF-8 bytes.",
+      )
       .or(z.literal(""))
       .default(""),
     GEMINI_API_KEY: z.string().default(""),

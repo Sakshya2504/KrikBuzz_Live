@@ -13,7 +13,7 @@ This report preserves the initial 22 December integration evidence and appends t
 - The API and Vite web application ran locally on ports 4000 and 5173.
 - Docker Compose Redis and MongoDB services reached healthy status. Redis returned `PONG`; MongoDB replica-set status showed `PRIMARY`.
 - The tested Compose mapping published Redis on host port `6380` (container port `6379`) and MongoDB on host port `27018` (container port `27018`). The root `.env` used matching URLs.
-The earlier session used a workstation-specific PATH workaround and an explicit `DOTENV_CONFIG_PATH`. The current API resolves the repository-root `.env` relative to its own module, so the normal root command `yarn dev` starts the API and web app without manually setting `DOTENV_CONFIG_PATH`. Preserve an existing `.env` file when setting up a fresh checkout:
+  The earlier session used a workstation-specific PATH workaround and an explicit `DOTENV_CONFIG_PATH`. The current API resolves the repository-root `.env` relative to its own module, so the normal root command `yarn dev` starts the API and web app without manually setting `DOTENV_CONFIG_PATH`. Preserve an existing `.env` file when setting up a fresh checkout:
 
 ```powershell
 if (-not (Test-Path .env)) {
@@ -67,14 +67,14 @@ See the 23 December final merged-main regression addendum below for the build an
 
 After PR #5 was merged, the operator updated the local working copy and ran the full regression suite. The results were:
 
-| Check | Result |
-| --- | --- |
-| `yarn install --immutable` | PASS |
-| `git diff --check` | PASS; only LF/CRLF normalization warnings appeared |
-| `yarn typecheck` | PASS |
-| `yarn test` | PASS - 43 passed, 0 failed |
-| `yarn build` | PASS |
-| `yarn format:check` | PASS after running `yarn format` |
+| Check                      | Result                                             |
+| -------------------------- | -------------------------------------------------- |
+| `yarn install --immutable` | PASS                                               |
+| `git diff --check`         | PASS; only LF/CRLF normalization warnings appeared |
+| `yarn typecheck`           | PASS                                               |
+| `yarn test`                | PASS - 43 passed, 0 failed                         |
+| `yarn build`               | PASS                                               |
+| `yarn format:check`        | PASS after running `yarn format`                   |
 
 The operator also reported successful Docker startup and successful responses from `GET /api/health`, `GET /api/ready`, `GET /api/matches` and `GET /api/cricket/live`. The browser opened the demo scoreboard and the score advanced automatically. No active real live fixture was available; the UI remained in Demo fallback. The current provider feed returned completed records and 25 completed fixtures were visible in the browser.
 

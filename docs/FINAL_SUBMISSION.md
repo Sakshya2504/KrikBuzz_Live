@@ -36,9 +36,9 @@ The recorded evidence is specific to the local workstation. The final-audit bran
 | ---------------------------------------- | ------------------------------------------------------------- |
 | `README.md`                              | Project overview, setup and architecture summary              |
 | `KrikBuzz_Live_Local_Setup_Guide.pdf`    | Printable local installation and test guide                   |
-| `KrikBuzz_Live_Local_Setup_Guide.tex`    | Editable LaTeX source for the setup guide                      |
-| `Krikbuzz_Live_Implementation_Guide.pdf` | As-built implementation reference                              |
-| `Krikbuzz_Live_Implementation_Guide.tex` | Editable LaTeX source for the implementation guide             |
+| `KrikBuzz_Live_Local_Setup_Guide.tex`    | Editable LaTeX source for the setup guide                     |
+| `Krikbuzz_Live_Implementation_Guide.pdf` | As-built implementation reference                             |
+| `Krikbuzz_Live_Implementation_Guide.tex` | Editable LaTeX source for the implementation guide            |
 | `docs/API_REFERENCE.md`                  | HTTP and WebSocket contracts                                  |
 | `docs/ARCHITECTURE.md`                   | Runtime boundaries and data/event flows                       |
 | `docs/DATA_MODEL_AND_SCORING.md`         | Persistence models and cricket/prediction scoring             |

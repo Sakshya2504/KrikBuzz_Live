@@ -171,22 +171,22 @@ Do not enable paid Fantasy endpoints for this test unless the account plan, endp
 
 ## 10. Captured execution summary - 23 December 2026
 
-| Check | Recorded status |
-| --- | --- |
-| Dependency install | PASS - immutable lockfile install |
-| Workspace type-check | PASS |
-| API test suite | PASS - 43 passed, 0 failed |
-| Production build | PASS |
-| Formatting check | PASS after formatting |
-| Git whitespace check | PASS; LF/CRLF warnings only |
-| Docker and API startup | PASS as reported by operator |
-| Health/readiness and match/provider routes | PASS |
-| Demo browser smoke check | PASS; automatic score progression observed |
-| Current CricketData feed | PASS; API response and 25 completed fixtures observed |
-| Active real Live mode | Not exercised; no active fixture was available |
-| Completed-result accordion after PR #5 | Pending fresh browser evidence |
-| Stale-cache mode fallback | Pending final-audit branch verification |
-| 50-client WebSocket diagnostic | Not run |
-| Multi-process Redis fan-out | Not run |
+| Check                                      | Recorded status                                       |
+| ------------------------------------------ | ----------------------------------------------------- |
+| Dependency install                         | PASS - immutable lockfile install                     |
+| Workspace type-check                       | PASS                                                  |
+| API test suite                             | PASS - 43 passed, 0 failed                            |
+| Production build                           | PASS                                                  |
+| Formatting check                           | PASS after formatting                                 |
+| Git whitespace check                       | PASS; LF/CRLF warnings only                           |
+| Docker and API startup                     | PASS as reported by operator                          |
+| Health/readiness and match/provider routes | PASS                                                  |
+| Demo browser smoke check                   | PASS; automatic score progression observed            |
+| Current CricketData feed                   | PASS; API response and 25 completed fixtures observed |
+| Active real Live mode                      | Not exercised; no active fixture was available        |
+| Completed-result accordion after PR #5     | Pending fresh browser evidence                        |
+| Stale-cache mode fallback                  | Pending final-audit branch verification               |
+| 50-client WebSocket diagnostic             | Not run                                               |
+| Multi-process Redis fan-out                | Not run                                               |
 
 Earlier integration evidence remains recorded in [Local Validation](LOCAL_VALIDATION.md), including authentication, prediction, leaderboard, moderation persistence, API restart persistence and a five-client WebSocket check.
