@@ -13,22 +13,17 @@ This report records the local checks completed during the development session. I
 - The API and Vite web application ran locally on ports 4000 and 5173.
 - Docker Compose Redis and MongoDB services reached healthy status. Redis returned `PONG`; MongoDB replica-set status showed `PRIMARY`.
 - The tested Compose mapping published Redis on host port `6380` (container port `6379`) and MongoDB on host port `27018` (container port `27018`). The root `.env` used matching URLs.
-- On this Windows workstation, the API workspace needed the root env file path set explicitly before startup:
+The earlier session used a workstation-specific PATH workaround and an explicit `DOTENV_CONFIG_PATH`. The current API resolves the repository-root `.env` relative to its own module, so the normal root command `yarn dev` starts the API and web app without manually setting `DOTENV_CONFIG_PATH`. Preserve an existing `.env` file when setting up a fresh checkout:
 
 ```powershell
-$env:Path = "$env:APPDATA\npm;$env:Path"
-$env:DOTENV_CONFIG_PATH = (Resolve-Path ".env").Path
-yarn workspace @krikbuzz/api dev
+if (-not (Test-Path .env)) {
+    Copy-Item .env.example .env
+}
+docker compose up -d --wait
+yarn dev
 ```
 
-The web app was started in a separate terminal with:
-
-```powershell
-$env:Path = "$env:APPDATA\npm;$env:Path"
-yarn workspace @krikbuzz/web dev
-```
-
-The PATH adjustment is a workstation-specific workaround for a broken system Yarn shim; it is not required on every Windows installation. Keep `.env` local and never commit API keys or other secrets.
+Keep `.env` local and never commit API keys or other secrets.
 
 ## Results
 
@@ -61,15 +56,35 @@ The following were not established by this local verification:
 
 - Production deployment, production TLS, secrets management or public ingress.
 - Sustained or production-scale load, more than five concurrent WebSocket clients, or multi-process Redis fan-out.
-- Integration with an external live cricket data provider. The current live demo scoreboard is simulator-generated.
+- A real active CricketData fixture in Live mode. The provider currentMatches score-snapshot integration is now implemented, but no live fixture was available during the 23 December browser session; the demo fallback was shown.
 - Backup/restore and disaster-recovery procedures.
 - A production build/deployment pipeline, CI/CD or automated security scanning.
 - Independent end-to-end evaluation of AI commentary and Ask the Match.
 
-Run the build, formatting check and a larger controlled load test before release. Repeat the relevant tests after any source, dependency, infrastructure or environment change.
+See the 23 December final merged-main regression addendum below for the build and formatting checks that were subsequently completed. A larger controlled load test and multi-process Redis check remain outstanding.
 
-## Verification boundary after the final feature merges
+## Final merged-main regression addendum - 2026-12-23
 
-This report records the local baseline run from 2026-12-22. It predates the final CricketData/live-first integration and the completed-real-results dashboard addition. The results above therefore must not be presented as a fresh validation of those later changes.
+After PR #5 was merged, the operator updated the local working copy and ran the full regression suite. The results were:
 
-Before submission, update to the latest `main` and rerun `yarn typecheck`, `yarn test`, `yarn build` and `yarn format:check`. Also execute the provider-backed scenarios in [Test Plan](TEST_PLAN.md), including the completed-results section in both experience modes. Record the actual command output and date after the run; do not mark a check as passed based only on successful GitHub commits.
+| Check | Result |
+| --- | --- |
+| `yarn install --immutable` | PASS |
+| `git diff --check` | PASS; only LF/CRLF normalization warnings appeared |
+| `yarn typecheck` | PASS |
+| `yarn test` | PASS - 43 passed, 0 failed |
+| `yarn build` | PASS |
+| `yarn format:check` | PASS after running `yarn format` |
+
+The operator also reported successful Docker startup and successful responses from `GET /api/health`, `GET /api/ready`, `GET /api/matches` and `GET /api/cricket/live`. The browser opened the demo scoreboard and the score advanced automatically. No active real live fixture was available; the UI remained in Demo fallback. The current provider feed returned completed records and 25 completed fixtures were visible in the browser.
+
+This validates the merged-main baseline through PR #5. It does not validate the additional stale-feed and provider-display hardening in the separate final-audit branch. Those branch changes must pass the same checks and browser tests before the submission tag is created.
+
+## Remaining checks
+
+- Verify the completed-result accordion, keyboard behavior and mobile layout on the final revision.
+- Re-run provider status and stale-cache scenarios, including stale cache with an old live fixture and no cache after provider failure.
+- Run the default 50-client WebSocket diagnostic and a two-process Redis fan-out/reconnect test if the evaluator requires these claims.
+- Test Ask the Match and generated commentary independently, including provider quota failures.
+- Capture current screenshots and a short demo recording from the final revision.
+- Do not claim production deployment, public demo availability or production capacity without evidence.
