@@ -281,7 +281,7 @@ function externalScoreLabel(score: ExternalScore): string {
 }
 
 function cleanProviderText(value: string): string {
-  return value.replace(/\\s*--+\\s*/g, " ").replace(/\\s+/g, " ").trim();
+  return value.replace(/--+/g, " ").replace(/\s+/g, " ").trim();
 }
 
 function providerUpdatedLabel(value: string | null): string {
