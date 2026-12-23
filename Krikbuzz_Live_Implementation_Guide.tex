@@ -251,8 +251,8 @@ The operator reported the following local run on 23 December 2026 for the merged
 \toprule
 \textbf{Check} & \textbf{Result} & \textbf{Scope} \\
 \midrule
-\code{yarn install --immutable} & PASS & Lockfile-based install. \\
-\code{git diff --check} & PASS & No whitespace errors; Windows line-ending normalization warnings only. \\
+\code{yarn install -{}-immutable} & PASS & Lockfile-based install. \\
+\code{git diff -{}-check} & PASS & No whitespace errors; Windows line-ending normalization warnings only. \\
 \code{yarn typecheck} & PASS & Root workspace checks. \\
 \code{yarn test} & PASS & 43 tests, zero failures. \\
 \code{yarn build} & PASS & Contracts, API and web production builds. \\
@@ -280,7 +280,7 @@ The repository's implementation guide is a project-authored engineering checklis
 
 Before tagging or submitting the final revision:
 \begin{enumerate}
-\item Pull the proposed final-audit branch and run \code{git diff --check}, \code{yarn typecheck}, \code{yarn test}, \code{yarn build} and \code{yarn format:check}.
+\item Pull the proposed final-audit branch and run \code{git diff -{}-check}, \code{yarn typecheck}, \code{yarn test}, \code{yarn build} and \code{yarn format:check}.
 \item Confirm the test count and zero-failure result; update the evidence if the count changes.
 \item Run the browser workflow at desktop and mobile widths. Open and close completed results, verify keyboard access and ensure the empty state is readable.
 \item Verify fresh live, upcoming, completed, stale and provider-error scenarios where the feed permits. Do not call paid Fantasy endpoints without explicit approval.
