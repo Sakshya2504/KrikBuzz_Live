@@ -8,7 +8,7 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "tsx --test src/app.test.ts src/cricket/scoring.test.ts src/services/chat-rate-limit.service.test.ts src/services/rate-limit.service.test.ts src/services/demo-simulator.service.test.ts src/services/prediction.service.test.ts src/services/gemini-match-intelligence.service.test.ts src/realtime/redis-bus.test.ts",
+    "test": "tsx --test src/app.test.ts src/cricket/scoring.test.ts src/services/chat-rate-limit.service.test.ts src/services/rate-limit.service.test.ts src/services/demo-simulator.service.test.ts src/services/prediction.service.test.ts src/services/gemini-match-intelligence.service.test.ts src/services/provider-match-status.test.ts src/realtime/redis-bus.test.ts",
     "load:ws": "tsx src/load/live-feed.load.ts"
   },
   "dependencies": {

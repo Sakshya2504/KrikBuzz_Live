@@ -4,6 +4,7 @@ import { AppError } from "../lib/app-error.js";
 import { logger } from "../lib/logger.js";
 import { MatchModel } from "../models/match.model.js";
 import { scheduleExternalSnapshotCommentary } from "./gemini-match-intelligence.service.js";
+import { statusFromProvider } from "./provider-match-status.js";
 
 const providerScoreSchema = z.object({
   r: z.coerce.number().int().min(0).optional(),
@@ -100,19 +101,6 @@ function parseLegalBalls(overs: string | null): number {
   const ballsInOver = Number(match[2] ?? "0");
   if (!Number.isSafeInteger(completedOvers) || !Number.isSafeInteger(ballsInOver) || ballsInOver > 5) return 0;
   return completedOvers * 6 + ballsInOver;
-}
-
-function statusFromProvider(match: LiveCricketMatch): "scheduled" | "live" | "completed" {
-  if (match.matchEnded === true) return "completed";
-
-  const status = (match.status ?? "").toLowerCase();
-  if (/won|draw|tie|no result|match ended|match finished|abandoned|cancelled|complete/.test(status)) {
-    return "completed";
-  }
-  if (match.matchStarted === true || /live|in progress|innings|day \d/.test(status)) {
-    return "live";
-  }
-  return "scheduled";
 }
 
 function matchFormat(matchType: string | null): "T20" | "ODI" | "Test" {
