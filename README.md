@@ -55,6 +55,8 @@ The local web app is served at \`http://localhost:5173\`. The API is served at \
 
 The Compose MongoDB and Redis ports are bound to loopback. The local services are for development and are not configured with production authentication or TLS. Do not expose them to a network.
 
+The setup and as-built implementation PDFs are generated from the checked-in LaTeX sources. The `Build LaTeX handoff PDFs` GitHub Actions workflow compiles both documents and publishes the PDF artifacts.
+
 ## Useful commands
 
 | Command                                  | Purpose                                                                             |
