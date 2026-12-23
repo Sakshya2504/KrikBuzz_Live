@@ -260,7 +260,7 @@ function externalMatchState(
 
   const status = (match.status ?? "").toLowerCase();
   if (
-    /\b(?:won|drawn?|tie|no result|match ended|match finished|abandoned|cancelled|complet(?:e|ed))\b/.test(
+    /\b(?:won|drawn?|tied|tie|no result|match ended|match finished|abandoned|cancelled|complet(?:e|ed))\b/.test(
       status,
     )
   )
@@ -289,8 +289,6 @@ function providerUpdatedLabel(value: string | null): string {
     new Intl.DateTimeFormat(undefined, {
       hour: "2-digit",
       minute: "2-digit",
-      day: "2-digit",
-      month: "short",
     }).format(date)
   );
 }
@@ -327,6 +325,9 @@ export default function App() {
     ExternalCricketMatch[]
   >([]);
   const [selectedExternalMatchId, setSelectedExternalMatchId] = useState("");
+  const [expandedCompletedMatchId, setExpandedCompletedMatchId] = useState<
+    string | null
+  >(null);
   const [experienceMode, setExperienceMode] = useState<"auto" | "demo">("auto");
   const [externalLastUpdatedAt, setExternalLastUpdatedAt] = useState<
     string | null
@@ -1469,11 +1470,6 @@ export default function App() {
                         <span>
                           {selectedExternalMatch.venue ?? "Venue not supplied"}
                         </span>
-                        <span>
-                          {selectedExternalMatch.date ??
-                            selectedExternalMatch.dateTimeGMT ??
-                            "Date not supplied"}
-                        </span>
                       </div>
                       <p className="external-provider-note">
                         Source: CricketData.org · Provider snapshots are cached
@@ -1542,7 +1538,7 @@ export default function App() {
                     <strong>
                       {currentExternalScore
                         ? externalScoreLabel(currentExternalScore)
-                        : "—"}
+                        : "Score unavailable"}
                     </strong>
                     <span>
                       {currentExternalScore?.overs
@@ -2090,38 +2086,96 @@ export default function App() {
               className="external-match-list completed-match-list"
               aria-label="Recent completed real cricket matches"
             >
-              {completedExternalMatches.map((item) => (
-                <article
-                  className="external-match-option completed-match-card"
-                  key={item.id}
-                >
-                  <span className="external-state-tag state-completed">
-                    COMPLETED
-                  </span>
-                  <strong>{item.name}</strong>
-                  <span className="external-match-meta">
-                    {item.matchType?.toUpperCase() ?? "CRICKET"} ·{" "}
-                    {item.teams.join(" vs ") || "Teams not supplied"}
-                  </span>
-                  <span className="external-match-scoreline">
-                    {item.score.length > 0
-                      ? item.score
-                          .map(
-                            (score) =>
-                              (score.inning ? score.inning + ": " : "") +
-                              externalScoreLabel(score) +
-                              (score.overs ? " (" + score.overs + " ov)" : ""),
-                          )
-                          .join("  ·  ")
-                      : "Final score not supplied"}
-                  </span>
-                  <span className="external-match-capability">
-                    {item.status ?? "Match completed"}
-                    {item.venue ? " · " + item.venue : ""}
-                    {item.date ? " · " + item.date : ""}
-                  </span>
-                </article>
-              ))}
+              {completedExternalMatches.map((item) => {
+                const isExpanded = expandedCompletedMatchId === item.id;
+
+                return (
+                  <article
+                    className={
+                      "external-match-option completed-match-card" +
+                      (isExpanded ? " completed-match-expanded" : "")
+                    }
+                    key={item.id}
+                  >
+                    <button
+                      className="completed-match-trigger"
+                      type="button"
+                      aria-expanded={isExpanded}
+                      aria-controls={"completed-match-details-" + item.id}
+                      onClick={() =>
+                        setExpandedCompletedMatchId(
+                          isExpanded ? null : item.id,
+                        )
+                      }
+                    >
+                      <span className="external-state-tag state-completed">
+                        COMPLETED
+                      </span>
+                      <strong>{item.name}</strong>
+                      <span className="external-match-meta">
+                        {item.matchType?.toUpperCase() ?? "CRICKET"} ·{" "}
+                        {item.teams.join(" vs ") || "Teams not supplied"}
+                      </span>
+                      <span className="external-match-scoreline">
+                        {item.score.length > 0
+                          ? item.score
+                              .map(
+                                (score) =>
+                                  (score.inning ? score.inning + ": " : "") +
+                                  externalScoreLabel(score) +
+                                  (score.overs
+                                    ? " (" + score.overs + " ov)"
+                                    : ""),
+                              )
+                              .join("  ·  ")
+                          : "Final score not supplied"}
+                      </span>
+                      <span className="external-match-capability">
+                        {item.status ?? "Match completed"}
+                      </span>
+                      <span className="completed-match-action">
+                        {isExpanded ? "HIDE DETAILS" : "VIEW DETAILS"}
+                      </span>
+                    </button>
+                    {isExpanded && (
+                      <div
+                        className="completed-match-details"
+                        id={"completed-match-details-" + item.id}
+                      >
+                        <div className="completed-match-detail-row">
+                          <span>Result</span>
+                          <strong>{item.status ?? "Match completed"}</strong>
+                        </div>
+                        <div className="completed-match-detail-row">
+                          <span>Venue</span>
+                          <strong>{item.venue ?? "Venue not supplied"}</strong>
+                        </div>
+                        <div className="completed-match-detail-row">
+                          <span>Format</span>
+                          <strong>{item.matchType?.toUpperCase() ?? "CRICKET"}</strong>
+                        </div>
+                        {item.score.length > 0 && (
+                          <div className="completed-match-innings">
+                            <span>INNINGS SCORECARD</span>
+                            {item.score.map((score, index) => (
+                              <div
+                                className="completed-match-innings-row"
+                                key={score.inning ?? index}
+                              >
+                                <span>{score.inning ?? "Innings " + (index + 1)}</span>
+                                <strong>
+                                  {externalScoreLabel(score)}
+                                  {score.overs ? " (" + score.overs + " ov)" : ""}
+                                </strong>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
             </div>
             <p className="external-provider-note">
               Source: CricketData.org · This section shows completed matches
