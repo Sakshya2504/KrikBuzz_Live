@@ -2117,7 +2117,7 @@ export default function App() {
                       </span>
                       <strong>{cleanProviderText(item.name)}</strong>
                       <span className="external-match-meta">
-                        {item.matchType?.toUpperCase() ?? "CRICKET"} ·{" "}
+                        {cleanProviderText(item.matchType?.toUpperCase() ?? "CRICKET")} ·{" "}
                         {item.teams.map(cleanProviderText).join(" vs ") ||
                           "Teams not supplied"}
                       </span>
@@ -2126,7 +2126,7 @@ export default function App() {
                           ? item.score
                               .map(
                                 (score) =>
-                                  (score.inning ? score.inning + ": " : "") +
+                                  (score.inning ? cleanProviderText(score.inning) + ": " : "") +
                                   externalScoreLabel(score) +
                                   (score.overs
                                     ? " (" + score.overs + " ov)"
