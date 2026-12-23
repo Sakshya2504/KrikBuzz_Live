@@ -96,6 +96,6 @@ The repository does not provision production infrastructure. Before deployment, 
 
 No CI/CD workflow or automated security scanning workflow is configured in this repository.
 
-## Local verification addendum - 2026-12-22
+## Local verification addendum - 2026-12-23
 
-The operator verified the public signup role restriction (caller-supplied admin role rejected), authenticated current-user retrieval, and an unauthenticated protected-request rejection (401). Gemini chat moderation successfully approved and persisted a safe message after the API was configured with a model that had available project quota. MongoDB and Redis were healthy in the local Compose environment. These checks do not replace a production security assessment, dependency/container scanning, multi-process tests or a penetration test. See [Local Validation](LOCAL_VALIDATION.md) and [Final Submission](FINAL_SUBMISSION.md).
+The operator re-ran the workspace type-check, API tests (43 passed, 0 failed), production build, formatting check and `git diff --check`. The signup role restriction, protected-route authentication, API liveness/readiness, match listing and CricketData route had also been exercised locally. Earlier evidence records a safe Gemini moderation request and a five-client WebSocket recovery test. These local checks do not replace a production security assessment, dependency/container scanning, multi-process tests, the 50-client diagnostic or a penetration test. See [Local Validation](LOCAL_VALIDATION.md) and [Submission Readiness](SUBMISSION_READINESS.md).
