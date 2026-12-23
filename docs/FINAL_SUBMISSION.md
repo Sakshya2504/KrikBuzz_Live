@@ -24,11 +24,11 @@ KrikBuzz Live is a mobile-first cricket match centre built as a TypeScript monor
 
 ## 3. Local verification summary
 
-The operator completed a local validation run on 2026-12-22. The recorded results include successful dependency installation, workspace type-check, API tests, Docker service health, API health/readiness, browser smoke checks, authentication/role checks, fan prediction, leaderboard, Gemini chat moderation, persistence after API restart and a five-client WebSocket recovery check.
+The operator reported a local regression run on 2026-12-23 with immutable dependency installation, workspace type-check, API tests (43 passed, 0 failed), production build, Prettier formatting check and git diff whitespace check all passing. Docker startup and API liveness/readiness, match listing and CricketData current-feed route checks also succeeded.
 
-The five-client WebSocket test ran for 10 seconds: 5 clients connected, 25 events were received, and the run reported zero gaps, duplicates or client errors. Event age was p50 3 ms, p95 4 ms and maximum 4 ms.
+The browser smoke test showed the demo scoreboard and automatic score progression. No active external live fixture was available, so the UI remained in the labelled Demo fallback and the Live/Demo toggle was not available. The completed-results section displayed 25 provider-reported completed fixtures. A separate earlier five-client WebSocket run connected 5/5 clients for 10 seconds, received 25 events, and reported zero gaps, duplicates or client errors; event age was p50 3 ms, p95 4 ms and max 4 ms.
 
-See [Local Validation](LOCAL_VALIDATION.md) and [Test Plan](TEST_PLAN.md) for the recorded commands, results and scope. The API test count was not captured. These results are a baseline from 2026-12-22; they do not establish that the later CricketData integration and completed-results UI were revalidated. Run the full check suite on the final merged commit before tagging the submission.
+The recorded evidence is specific to the local workstation. The final-audit branch adds stale-feed and provider-display hardening and must pass the same local checks before the final submission tag is created. See [Local Validation](LOCAL_VALIDATION.md), [Test Plan](TEST_PLAN.md) and [Submission Readiness](SUBMISSION_READINESS.md) for exact evidence and boundaries.
 
 ## 4. Final repository handoff
 
@@ -36,7 +36,9 @@ See [Local Validation](LOCAL_VALIDATION.md) and [Test Plan](TEST_PLAN.md) for th
 | ---------------------------------------- | ------------------------------------------------------------- |
 | `README.md`                              | Project overview, setup and architecture summary              |
 | `KrikBuzz_Live_Local_Setup_Guide.pdf`    | Printable local installation and test guide                   |
-| `Krikbuzz_Live_Implementation_Guide.pdf` | Implementation reference                                      |
+| `KrikBuzz_Live_Local_Setup_Guide.tex`    | Editable LaTeX source for the setup guide                      |
+| `Krikbuzz_Live_Implementation_Guide.pdf` | As-built implementation reference                              |
+| `Krikbuzz_Live_Implementation_Guide.tex` | Editable LaTeX source for the implementation guide             |
 | `docs/API_REFERENCE.md`                  | HTTP and WebSocket contracts                                  |
 | `docs/ARCHITECTURE.md`                   | Runtime boundaries and data/event flows                       |
 | `docs/DATA_MODEL_AND_SCORING.md`         | Persistence models and cricket/prediction scoring             |
@@ -45,21 +47,23 @@ See [Local Validation](LOCAL_VALIDATION.md) and [Test Plan](TEST_PLAN.md) for th
 | `docs/TEST_PLAN.md`                      | Reproducible automated/manual validation steps                |
 | `docs/LOCAL_VALIDATION.md`               | Evidence from the local test run                              |
 | `docs/FINAL_SUBMISSION.md`               | Final scope, status and submission checklist                  |
+| `docs/SUBMISSION_READINESS.md`           | Evidence-based acceptance matrix and open release gates       |
 
 ## 5. Remaining release checklist
 
-The project is locally functional and its documented core flows passed the recorded checks. The items below are not claimed as complete:
+The local regression suite and documented core flows have passed on the merged-main baseline. The following remain open or need fresh evidence from the final-audit revision:
 
-- Run `yarn build` and `yarn format:check` on the final commit.
-- Run the default 50-client / 30-second WebSocket diagnostic and record the result if higher load evidence is required.
+- Re-run all five checks on the final merged commit: `git diff --check`, `yarn typecheck`, `yarn test`, `yarn build` and `yarn format:check`.
+- Verify the completed-results accordion, keyboard access, date-free layout and provider text cleanup in the browser at desktop and mobile widths.
+- Verify fresh live, upcoming, completed, stale-cache and provider-error scenarios when provider data permits. No active live fixture was available in the recorded browser session.
+- Run the default 50-client / 30-second WebSocket diagnostic if the evaluator expects that evidence.
 - Run a two-API-process test to verify Redis cross-instance fan-out and reconnect behavior.
-- Test AI commentary and Ask the Match separately, including quota exhaustion and provider failure.
-- Add screenshots and a short demo recording captured from the final code revision.
-- Re-run the current-match provider integration using the configured CricketData key; verify LIVE, UPCOMING and COMPLETED fixtures, provider cache metadata, stale-cache fallback and quota reporting.
-- Verify the Recent completed real matches section remains visible in both Live and Demo modes, including when the provider returns no live fixtures.
+- Test Ask the Match and AI commentary separately, including quota exhaustion and provider failure.
+- Capture screenshots and a short demo recording from the final code revision. The screenshot supplied earlier in the session predates the date-removal UI change and is not final evidence.
 - Keep the real-match ball tracker and over predictions disabled until an authenticated, permitted ball-by-ball endpoint and its actual payload schema are verified and mapped. Never derive individual balls from score snapshots.
 - Before production deployment, configure HTTPS, authenticated TLS MongoDB and Redis, secret management, backups, monitoring and recovery procedures.
 - Confirm repository secrets and local environment files are not committed.
+- Check the actual organizer's portal for any additional official format, public demo URL, video duration, team declaration, deadline or file-size rules. No official organizer rubric was supplied with this repository.
 
 ## 6. Submission-safe claims
 
