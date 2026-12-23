@@ -2107,9 +2107,7 @@ export default function App() {
                       aria-expanded={isExpanded}
                       aria-controls={"completed-match-details-" + item.id}
                       onClick={() =>
-                        setExpandedCompletedMatchId(
-                          isExpanded ? null : item.id,
-                        )
+                        setExpandedCompletedMatchId(isExpanded ? null : item.id)
                       }
                     >
                       <span className="external-state-tag state-completed">
@@ -2117,7 +2115,10 @@ export default function App() {
                       </span>
                       <strong>{cleanProviderText(item.name)}</strong>
                       <span className="external-match-meta">
-                        {cleanProviderText(item.matchType?.toUpperCase() ?? "CRICKET")} ·{" "}
+                        {cleanProviderText(
+                          item.matchType?.toUpperCase() ?? "CRICKET",
+                        )}{" "}
+                        ·{" "}
                         {item.teams.map(cleanProviderText).join(" vs ") ||
                           "Teams not supplied"}
                       </span>
@@ -2126,7 +2127,9 @@ export default function App() {
                           ? item.score
                               .map(
                                 (score) =>
-                                  (score.inning ? cleanProviderText(score.inning) + ": " : "") +
+                                  (score.inning
+                                    ? cleanProviderText(score.inning) + ": "
+                                    : "") +
                                   externalScoreLabel(score) +
                                   (score.overs
                                     ? " (" + score.overs + " ov)"
@@ -2150,18 +2153,24 @@ export default function App() {
                         <div className="completed-match-detail-row">
                           <span>Result</span>
                           <strong>
-                            {cleanProviderText(item.status ?? "Match completed")}
+                            {cleanProviderText(
+                              item.status ?? "Match completed",
+                            )}
                           </strong>
                         </div>
                         <div className="completed-match-detail-row">
                           <span>Venue</span>
                           <strong>
-                            {cleanProviderText(item.venue ?? "Venue not supplied")}
+                            {cleanProviderText(
+                              item.venue ?? "Venue not supplied",
+                            )}
                           </strong>
                         </div>
                         <div className="completed-match-detail-row">
                           <span>Format</span>
-                          <strong>{item.matchType?.toUpperCase() ?? "CRICKET"}</strong>
+                          <strong>
+                            {item.matchType?.toUpperCase() ?? "CRICKET"}
+                          </strong>
                         </div>
                         {item.score.length > 0 && (
                           <div className="completed-match-innings">
@@ -2178,7 +2187,9 @@ export default function App() {
                                 </span>
                                 <strong>
                                   {externalScoreLabel(score)}
-                                  {score.overs ? " (" + score.overs + " ov)" : ""}
+                                  {score.overs
+                                    ? " (" + score.overs + " ov)"
+                                    : ""}
                                 </strong>
                               </div>
                             ))}
