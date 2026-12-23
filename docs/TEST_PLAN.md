@@ -1,6 +1,6 @@
 # Test plan and execution record
 
-**Execution date:** 2026-12-22  
+**Execution date:** 2026-12-23  
 **Environment:** Windows PowerShell, Node.js 26.15.1, Yarn 4.6.0, Docker Desktop 4.103.0 / Engine 29.10.2  
 **Detailed results:** [Local Validation](LOCAL_VALIDATION.md)
 
@@ -25,19 +25,19 @@ This plan separates automated tests from operator-run integration checks. The lo
 Run from the repository root:
 
 ```powershell
-yarn install
+yarn install --immutable
 yarn typecheck
 yarn test
 ```
 
-Additional release checks to execute before tagging a submission:
+Additional release checks:
 
 ```powershell
 yarn build
 yarn format:check
 ```
 
-**Recorded result:** dependency installation, type-check and API test suite passed in the local session. The API test suite completed successfully; the output did not preserve a test count. Build and formatting-check results were not captured and must not be represented as passed.
+**Latest recorded result (23 December 2026):** dependency installation, type-check, API test suite, production build and formatting check all passed. The API test suite reported 43 tests passed and 0 failed. `git diff --check` also passed; Git emitted only Windows LF/CRLF normalization warnings.
 
 The scoring unit tests cover legal deliveries, wides, no-balls, dismissals, over formatting, run rate, stumping from a wide and invalid extras combinations. Additional API/service tests cover route validation, simulator behavior, predictions, rate limiting, Gemini response handling and Redis event schemas.
 
@@ -160,28 +160,33 @@ These checks require `CRICKET_API_ENABLED=true` and a valid server-side `CRICKET
 
 1. Call `GET /api/cricket/live` and verify the response source, `lastUpdatedAt`, `stale`, cache TTL, quota information and normalized match fields.
 2. Verify a live fixture, an upcoming fixture and a completed fixture are classified consistently with the provider's `matchEnded` and status fields.
-3. Confirm that the completed-real-results section shows provider-returned teams, scores and result status where those fields are available.
-4. Switch between Live and Demo modes. Confirm the completed-real-results section remains visible in both modes and demo-generated data is never presented as a real match.
-5. Simulate a provider refresh failure after a successful fetch and verify that the last cached feed is clearly marked stale.
-6. Verify that matches without verified delivery records keep real-match ball tracking and over predictions locked.
+3. Confirm that the completed-real-results section shows provider-returned teams, scores and result status where those fields are available. Calendar dates should not appear in the final UI.
+4. Open a completed result and confirm that its accessible detail panel shows the result, venue, format and innings scores. Toggle it closed again and repeat with another result.
+5. Switch between Live and Demo modes when a live fixture exists. Confirm the completed-results section remains visible in both modes and demo-generated data is never presented as a real match.
+6. Confirm that a successful feed with zero completed records shows a readable empty state.
+7. Simulate a provider refresh failure after a successful fetch. Confirm the API marks cached data stale and the client does not present an old live fixture as a fresh Live match; the labelled Demo experience should be used.
+8. Verify that matches without verified delivery records keep real-match ball tracking and over predictions locked.
 
 Do not enable paid Fantasy endpoints for this test unless the account plan, endpoint and per-call billing have been reviewed. Never manufacture ball events from score snapshots.
 
-## 10. Captured execution summary
+## 10. Captured execution summary - 23 December 2026
 
-| Check                                       | Recorded status                          |
-| ------------------------------------------- | ---------------------------------------- |
-| Dependency install                          | Passed                                   |
-| Workspace type-check                        | Passed                                   |
-| API test suite                              | Passed; test count not captured          |
-| Local Docker MongoDB and Redis              | Healthy                                  |
-| API health/readiness                        | Passed                                   |
-| Browser smoke checks                        | Passed as reported by the operator       |
-| Signup/login and role restrictions          | Passed                                   |
-| Fan prediction submission                   | Passed                                   |
-| Leaderboard read and totals                 | Passed                                   |
-| Gemini safe-chat moderation and persistence | Passed                                   |
-| Data after API restart                      | Passed                                   |
-| Five-client WebSocket recovery              | Passed; zero gaps, duplicates and errors |
+| Check | Recorded status |
+| --- | --- |
+| Dependency install | PASS - immutable lockfile install |
+| Workspace type-check | PASS |
+| API test suite | PASS - 43 passed, 0 failed |
+| Production build | PASS |
+| Formatting check | PASS after formatting |
+| Git whitespace check | PASS; LF/CRLF warnings only |
+| Docker and API startup | PASS as reported by operator |
+| Health/readiness and match/provider routes | PASS |
+| Demo browser smoke check | PASS; automatic score progression observed |
+| Current CricketData feed | PASS; API response and 25 completed fixtures observed |
+| Active real Live mode | Not exercised; no active fixture was available |
+| Completed-result accordion after PR #5 | Pending fresh browser evidence |
+| Stale-cache mode fallback | Pending final-audit branch verification |
+| 50-client WebSocket diagnostic | Not run |
+| Multi-process Redis fan-out | Not run |
 
-See [Local Validation](LOCAL_VALIDATION.md) for the complete test evidence and known limitations.
+Earlier integration evidence remains recorded in [Local Validation](LOCAL_VALIDATION.md), including authentication, prediction, leaderboard, moderation persistence, API restart persistence and a five-client WebSocket check.
