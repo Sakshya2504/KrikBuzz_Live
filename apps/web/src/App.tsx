@@ -2103,12 +2103,14 @@ export default function App() {
                   Recent completed real matches
                 </h2>
                 <p className="external-feed-subtitle">
-                  Completed results from CricketData stay available whether you
-                  are exploring live cricket or the demo simulator.
+                  {externalFeedStale
+                    ? "Showing the last cached CricketData results. They may be out of date."
+                    : "Completed results from CricketData stay available whether you are exploring live cricket or the demo simulator."}
                 </p>
               </div>
               <span className="external-feed-status feed-available">
                 <i /> {completedExternalMatches.length} COMPLETED
+                {externalFeedStale ? " · CACHED" : ""}
               </span>
             </div>
             <div
