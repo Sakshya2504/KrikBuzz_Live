@@ -4,7 +4,7 @@ This document describes implemented application controls and the remaining opera
 
 ## Identity and authorization
 
-- Passwords are hashed with bcrypt.
+- Passwords are hashed with bcrypt; shared signup/login validation enforces bcrypt's 72-byte UTF-8 input limit.
 - Password hashes are excluded from normal user query projections.
 - JWT verification pins the signing algorithm, issuer and audience, and tokens expire after one hour.
 - Authenticated requests reload the user's current role from MongoDB.
@@ -94,7 +94,7 @@ The repository does not provision production infrastructure. Before deployment, 
 - AI prompt/output evaluations and usage budgets.
 - Incident response and disaster-recovery runbooks.
 
-No CI/CD workflow or automated security scanning workflow is configured in this repository.
+No application build/test/deploy CI/CD pipeline or automated security-scanning workflow is configured. A separate GitHub Actions workflow builds the LaTeX documentation PDFs; it is not an application CI pipeline.
 
 ## Local verification addendum - 2026-12-23
 
