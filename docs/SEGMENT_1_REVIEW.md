@@ -15,18 +15,23 @@
 ## Review passes
 
 ### Pass 1: Repository structure
+
 Confirmed that each workspace has its own package manifest and TypeScript configuration. Root scripts build shared contracts before the API and web app. No workflow files or CI/CD configuration were added.
 
 ### Pass 2: API and security defaults
+
 Reviewed middleware order, CORS origin allowlisting, proxy trust configuration, request size limits, rate-limit response shape, Helmet defaults, hidden framework fingerprint and non-sensitive public error messages. Local MongoDB is bound to loopback rather than all network interfaces.
 
 ### Pass 3: Contract consistency
+
 Reviewed shared Zod schemas for match identifiers, innings, prediction buckets and ball event fields. Sequence numbers are positive integers. Delivery legality is explicit so wides and no-balls can be represented without advancing the legal-ball count.
 
 ### Pass 4: Client and accessibility
+
 Reviewed mobile breakpoints, loading and offline API states, semantic landmarks, live status announcements, visible keyboard focus and reduced-motion handling. Decorative animation is hidden from assistive technology.
 
 ### Pass 5: Integration and operational setup
+
 Reviewed workspace names, workspace dependency declaration, API proxy configuration, environment examples, local database configuration, ignore rules and documentation commands. No real credentials are stored in the repository.
 
 ## Deferred at the Segment 1 checkpoint
@@ -40,7 +45,6 @@ The Segment 1 review was source-level. Automated installation, build, type-check
 ## Current repository status
 
 Segments 1–5 are now implemented in source and committed to \`main\`. This does not mean runtime validation is complete. See the root README and [Segment 5 review](SEGMENT_5_REVIEW.md) for the current outstanding validation list.
-
 
 ## Local verification addendum - 2026-12-22
 

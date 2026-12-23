@@ -10,27 +10,27 @@ test("commentary is scheduled for wickets, boundaries and completed overs", () =
       wicket: { kind: "bowled", playerOut: "Batter", countsAsWicket: true },
       batterRuns: 0,
       isLegalDelivery: true,
-      legalBallNumber: 2
+      legalBallNumber: 2,
     }),
-    true
+    true,
   );
   assert.equal(
     shouldGenerateCommentary({
       wicket: null,
       batterRuns: 4,
       isLegalDelivery: true,
-      legalBallNumber: 4
+      legalBallNumber: 4,
     }),
-    true
+    true,
   );
   assert.equal(
     shouldGenerateCommentary({
       wicket: null,
       batterRuns: 1,
       isLegalDelivery: true,
-      legalBallNumber: 6
+      legalBallNumber: 6,
     }),
-    true
+    true,
   );
 });
 
@@ -40,9 +40,9 @@ test("routine dot balls do not schedule a Gemini call", () => {
       wicket: null,
       batterRuns: 0,
       isLegalDelivery: true,
-      legalBallNumber: 2
+      legalBallNumber: 2,
     }),
-    false
+    false,
   );
 });
 
@@ -64,7 +64,7 @@ test("ball events include a non-negative demo cycle number", () => {
     totalRuns: 1,
     isLegalDelivery: true,
     wicket: null,
-    occurredAt: new Date().toISOString()
+    occurredAt: new Date().toISOString(),
   });
 
   assert.equal(event.cycle, 3);
@@ -92,7 +92,7 @@ test("replay serialization strips MongoDB metadata from strict ball events", () 
     occurredAt: now,
     _id: "mongo-document-id",
     createdAt: now,
-    updatedAt: now
+    updatedAt: now,
   } as Parameters<typeof toBallEvent>[0];
 
   const event = toBallEvent(persistedBall);

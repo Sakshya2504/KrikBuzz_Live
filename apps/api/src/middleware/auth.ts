@@ -7,7 +7,13 @@ export const requireAuth: RequestHandler = async (request, _response, next) => {
   const match = authorization?.match(/^Bearer ([A-Za-z0-9._-]+)$/);
 
   if (!match?.[1]) {
-    next(new AppError(401, "AUTHENTICATION_REQUIRED", "A valid Bearer token is required."));
+    next(
+      new AppError(
+        401,
+        "AUTHENTICATION_REQUIRED",
+        "A valid Bearer token is required.",
+      ),
+    );
     return;
   }
 
@@ -19,16 +25,30 @@ export const requireAuth: RequestHandler = async (request, _response, next) => {
   }
 };
 
-export const requireRole = (role: "fan" | "admin"): RequestHandler => (request, _response, next) => {
-  if (!request.authUser) {
-    next(new AppError(401, "AUTHENTICATION_REQUIRED", "Please sign in to continue."));
-    return;
-  }
+export const requireRole =
+  (role: "fan" | "admin"): RequestHandler =>
+  (request, _response, next) => {
+    if (!request.authUser) {
+      next(
+        new AppError(
+          401,
+          "AUTHENTICATION_REQUIRED",
+          "Please sign in to continue.",
+        ),
+      );
+      return;
+    }
 
-  if (request.authUser.role !== role) {
-    next(new AppError(403, "FORBIDDEN", "You do not have permission to perform this action."));
-    return;
-  }
+    if (request.authUser.role !== role) {
+      next(
+        new AppError(
+          403,
+          "FORBIDDEN",
+          "You do not have permission to perform this action.",
+        ),
+      );
+      return;
+    }
 
-  next();
-};
+    next();
+  };

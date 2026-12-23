@@ -4,7 +4,7 @@ import {
   bucketRuns,
   getNextOverNumber,
   isPredictionOpen,
-  scorePrediction
+  scorePrediction,
 } from "./prediction.service.js";
 
 describe("over prediction scoring", () => {

@@ -5,7 +5,7 @@ import { requireAuth, requireRole } from "../middleware/auth.js";
 import {
   getLiveCricketSnapshot,
   inspectFantasyBallByBall,
-  inspectFantasyScorecard
+  inspectFantasyScorecard,
 } from "../services/cricket-provider.service.js";
 
 export const cricketRouter = Router();
@@ -26,9 +26,20 @@ cricketRouter.post(
   requireAuth,
   requireRole("admin"),
   async (request, response, next) => {
-    const providerMatchId = z.string().trim().min(1).max(100).safeParse(request.params.providerMatchId);
+    const providerMatchId = z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .safeParse(request.params.providerMatchId);
     if (!providerMatchId.success) {
-      next(new AppError(400, "VALIDATION_ERROR", "The provider match id is invalid."));
+      next(
+        new AppError(
+          400,
+          "VALIDATION_ERROR",
+          "The provider match id is invalid.",
+        ),
+      );
       return;
     }
 
@@ -39,19 +50,29 @@ cricketRouter.post(
     } catch (error) {
       next(error);
     }
-  }
+  },
 );
 
- 
 // This endpoint can consume a paid Fantasy API hit. It is manual and admin-only.
 cricketRouter.post(
   "/:providerMatchId/fantasy-balls/inspect",
   requireAuth,
   requireRole("admin"),
   async (request, response, next) => {
-    const providerMatchId = z.string().trim().min(1).max(100).safeParse(request.params.providerMatchId);
+    const providerMatchId = z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .safeParse(request.params.providerMatchId);
     if (!providerMatchId.success) {
-      next(new AppError(400, "VALIDATION_ERROR", "The provider match id is invalid."));
+      next(
+        new AppError(
+          400,
+          "VALIDATION_ERROR",
+          "The provider match id is invalid.",
+        ),
+      );
       return;
     }
 
@@ -62,5 +83,5 @@ cricketRouter.post(
     } catch (error) {
       next(error);
     }
-  }
+  },
 );

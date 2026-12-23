@@ -5,7 +5,10 @@ import { connectDatabase, disconnectDatabase } from "./db/connection.js";
 import { logger } from "./lib/logger.js";
 import { attachRealtime } from "./realtime/hub.js";
 import { bootstrapAdmin } from "./services/auth.service.js";
-import { startDemoSimulator, stopDemoSimulator } from "./services/demo-simulator.service.js";
+import {
+  startDemoSimulator,
+  stopDemoSimulator,
+} from "./services/demo-simulator.service.js";
 import { ensureDemoMatch } from "./services/match.service.js";
 import { connectRedis, disconnectRedis } from "./redis/connection.js";
 
@@ -22,7 +25,10 @@ async function start(): Promise<void> {
   closeRealtime = await attachRealtime(server);
 
   server.listen(env.API_PORT, () => {
-    logger.info({ port: env.API_PORT, environment: env.NODE_ENV }, "KrikBuzz API is listening");
+    logger.info(
+      { port: env.API_PORT, environment: env.NODE_ENV },
+      "KrikBuzz API is listening",
+    );
     startDemoSimulator();
   });
 }
@@ -39,8 +45,13 @@ const shutdown = async (signal: NodeJS.Signals) => {
     await stopDemoSimulator();
   } catch (error) {
     logger.error(
-      { message: error instanceof Error ? error.message : "Unknown simulator shutdown error" },
-      "Demo simulator shutdown failed"
+      {
+        message:
+          error instanceof Error
+            ? error.message
+            : "Unknown simulator shutdown error",
+      },
+      "Demo simulator shutdown failed",
     );
   }
 
@@ -48,7 +59,10 @@ const shutdown = async (signal: NodeJS.Signals) => {
 
   server.close(async (error) => {
     if (error) {
-      logger.error({ message: error.message }, "HTTP server did not close cleanly");
+      logger.error(
+        { message: error.message },
+        "HTTP server did not close cleanly",
+      );
       process.exitCode = 1;
     }
 
@@ -56,8 +70,13 @@ const shutdown = async (signal: NodeJS.Signals) => {
       await Promise.all([disconnectDatabase(), disconnectRedis()]);
     } catch (disconnectError) {
       logger.error(
-        { message: disconnectError instanceof Error ? disconnectError.message : "Unknown error" },
-        "Database or Redis shutdown failed"
+        {
+          message:
+            disconnectError instanceof Error
+              ? disconnectError.message
+              : "Unknown error",
+        },
+        "Database or Redis shutdown failed",
       );
       process.exitCode = 1;
     }
@@ -74,8 +93,10 @@ process.on("SIGTERM", shutdown);
 
 start().catch(async (error: unknown) => {
   logger.fatal(
-    { message: error instanceof Error ? error.message : "Unknown startup error" },
-    "KrikBuzz API could not start"
+    {
+      message: error instanceof Error ? error.message : "Unknown startup error",
+    },
+    "KrikBuzz API could not start",
   );
 
   try {

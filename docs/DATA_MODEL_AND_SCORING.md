@@ -43,11 +43,11 @@ The prediction window is for the next unstarted over. The match's over-start sta
 
 The stored runs for an over are summed from committed ball records, including extras.
 
-| Prediction result | Points |
-| --- | ---: |
-| Exact bucket | 10 |
-| Adjacent bucket | 3 |
-| Two-bucket distance or greater | 0 |
+| Prediction result              | Points |
+| ------------------------------ | -----: |
+| Exact bucket                   |     10 |
+| Adjacent bucket                |      3 |
+| Two-bucket distance or greater |      0 |
 
 The three buckets are \`0-5\`, \`6-10\` and \`11+\`. The leaderboard aggregates persisted point totals; it does not trust client-submitted scores.
 

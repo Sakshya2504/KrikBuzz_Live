@@ -1,12 +1,20 @@
 import type { Server as HttpServer, IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 import { WebSocket, WebSocketServer } from "ws";
-import { ballEventSchema, matchIdSchema, type BallEvent } from "@krikbuzz/contracts";
+import {
+  ballEventSchema,
+  matchIdSchema,
+  type BallEvent,
+} from "@krikbuzz/contracts";
 import { env } from "../config/env.js";
 import { logger } from "../lib/logger.js";
 import { BallModel } from "../models/ball.model.js";
 import { MatchModel } from "../models/match.model.js";
-import { connectRealtimeBus, publishRealtimeEvent as publishToRedis, type RealtimeEvent } from "./redis-bus.js";
+import {
+  connectRealtimeBus,
+  publishRealtimeEvent as publishToRedis,
+  type RealtimeEvent,
+} from "./redis-bus.js";
 
 interface ChatBroadcast {
   id: string;
@@ -50,7 +58,9 @@ const MAX_BUFFERED_BYTES = 1_000_000;
 const REPLAY_BATCH_SIZE = 500;
 
 function rejectUpgrade(socket: Duplex, status: number, reason: string): void {
-  socket.write("HTTP/1.1 " + status + " " + reason + "\r\nConnection: close\r\n\r\n");
+  socket.write(
+    "HTTP/1.1 " + status + " " + reason + "\r\nConnection: close\r\n\r\n",
+  );
   socket.destroy();
 }
 
@@ -61,17 +71,21 @@ function originIsAllowed(request: IncomingMessage): boolean {
 
 function acceptHandshake(ip: string): boolean {
   const now = Date.now();
-  const recent = (handshakeTimesByIp.get(ip) ?? []).filter((time) => now - time < 60_000);
+  const recent = (handshakeTimesByIp.get(ip) ?? []).filter(
+    (time) => now - time < 60_000,
+  );
 
   if (recent.length >= MAX_HANDSHAKES_PER_MINUTE) return false;
-  if ((connectionCountByIp.get(ip) ?? 0) >= MAX_CONNECTIONS_PER_IP) return false;
+  if ((connectionCountByIp.get(ip) ?? 0) >= MAX_CONNECTIONS_PER_IP)
+    return false;
 
   recent.push(now);
   handshakeTimesByIp.set(ip, recent);
 
   if (handshakeTimesByIp.size > 5_000) {
     for (const [storedIp, times] of handshakeTimesByIp) {
-      if (times.every((time) => now - time >= 60_000)) handshakeTimesByIp.delete(storedIp);
+      if (times.every((time) => now - time >= 60_000))
+        handshakeTimesByIp.delete(storedIp);
     }
   }
 
@@ -155,12 +169,17 @@ export function toBallEvent(ball: {
     totalRuns: ball.totalRuns,
     isLegalDelivery: ball.isLegalDelivery,
     wicket: ball.wicket ?? null,
-    occurredAt: ball.occurredAt.toISOString()
+    occurredAt: ball.occurredAt.toISOString(),
   });
 }
 
 async function drainPeer(peer: MatchPeer): Promise<void> {
-  if (peer.draining || peer.replaying || peer.socket.readyState !== WebSocket.OPEN) return;
+  if (
+    peer.draining ||
+    peer.replaying ||
+    peer.socket.readyState !== WebSocket.OPEN
+  )
+    return;
 
   peer.draining = true;
   try {
@@ -176,14 +195,21 @@ async function drainPeer(peer: MatchPeer): Promise<void> {
       }
 
       const pendingSequences = [...peer.pending.keys()];
-      const firstPendingSeq = pendingSequences.length > 0 ? Math.min(...pendingSequences) : Number.POSITIVE_INFINITY;
-      if (!Number.isFinite(firstPendingSeq) || firstPendingSeq <= expectedSeq) break;
+      const firstPendingSeq =
+        pendingSequences.length > 0
+          ? Math.min(...pendingSequences)
+          : Number.POSITIVE_INFINITY;
+      if (!Number.isFinite(firstPendingSeq) || firstPendingSeq <= expectedSeq)
+        break;
 
       // A later publisher may arrive first. Recover missing committed events from MongoDB.
       const missing = await BallModel.find({
         matchId: peer.matchId,
-        seq: { $gte: expectedSeq, $lt: firstPendingSeq }
-      }).sort({ seq: 1 }).limit(REPLAY_BATCH_SIZE).lean();
+        seq: { $gte: expectedSeq, $lt: firstPendingSeq },
+      })
+        .sort({ seq: 1 })
+        .limit(REPLAY_BATCH_SIZE)
+        .lean();
 
       if (missing.length === 0) break;
 
@@ -202,8 +228,11 @@ async function drainPeer(peer: MatchPeer): Promise<void> {
     }
   } catch (error) {
     logger.error(
-      { message: error instanceof Error ? error.message : "Unknown replay drain error" },
-      "WebSocket delivery drain failed"
+      {
+        message:
+          error instanceof Error ? error.message : "Unknown replay drain error",
+      },
+      "WebSocket delivery drain failed",
     );
     peer.socket.close(1011, "Unable to synchronize the live feed.");
   } finally {
@@ -213,7 +242,9 @@ async function drainPeer(peer: MatchPeer): Promise<void> {
 
 async function replayBeforeLive(peer: MatchPeer): Promise<void> {
   try {
-    const match = await MatchModel.findById(peer.matchId).select("latestSeq").lean();
+    const match = await MatchModel.findById(peer.matchId)
+      .select("latestSeq")
+      .lean();
     if (!match) {
       peer.socket.close(1008, "Match not found.");
       return;
@@ -224,7 +255,9 @@ async function replayBeforeLive(peer: MatchPeer): Promise<void> {
     }
 
     while (peer.socket.readyState === WebSocket.OPEN) {
-      const snapshot = await MatchModel.findById(peer.matchId).select("latestSeq").lean();
+      const snapshot = await MatchModel.findById(peer.matchId)
+        .select("latestSeq")
+        .lean();
       if (!snapshot) {
         peer.socket.close(1008, "Match not found.");
         return;
@@ -232,8 +265,11 @@ async function replayBeforeLive(peer: MatchPeer): Promise<void> {
 
       const storedBalls = await BallModel.find({
         matchId: peer.matchId,
-        seq: { $gt: peer.lastSeq, $lte: snapshot.latestSeq }
-      }).sort({ seq: 1 }).limit(REPLAY_BATCH_SIZE).lean();
+        seq: { $gt: peer.lastSeq, $lte: snapshot.latestSeq },
+      })
+        .sort({ seq: 1 })
+        .limit(REPLAY_BATCH_SIZE)
+        .lean();
 
       for (const storedBall of storedBalls) {
         if (storedBall.seq !== peer.lastSeq + 1) {
@@ -265,8 +301,11 @@ async function replayBeforeLive(peer: MatchPeer): Promise<void> {
     }
   } catch (error) {
     logger.error(
-      { message: error instanceof Error ? error.message : "Unknown replay error" },
-      "WebSocket replay failed"
+      {
+        message:
+          error instanceof Error ? error.message : "Unknown replay error",
+      },
+      "WebSocket replay failed",
     );
     peer.socket.close(1011, "Unable to replay missed deliveries.");
   }
@@ -277,7 +316,10 @@ function queueBall(peer: MatchPeer, event: BallEvent): void {
 
   peer.pending.set(event.seq, event);
   if (peer.pending.size > MAX_PENDING_EVENTS) {
-    peer.socket.close(1013, "Too many queued events. Reconnect to replay the feed.");
+    peer.socket.close(
+      1013,
+      "Too many queued events. Reconnect to replay the feed.",
+    );
     return;
   }
 
@@ -302,21 +344,25 @@ function dispatchRealtimeEvent(event: RealtimeEvent): void {
   }
 
   if (event.type === "ball") {
-    for (const peer of peersByMatch.get(event.matchId) ?? []) queueBall(peer, event);
+    for (const peer of peersByMatch.get(event.matchId) ?? [])
+      queueBall(peer, event);
     return;
   }
 
   if (event.type === "chat") {
-    for (const peer of peersByMatch.get(event.message.matchId) ?? []) sendJson(peer.socket, event);
+    for (const peer of peersByMatch.get(event.message.matchId) ?? [])
+      sendJson(peer.socket, event);
     return;
   }
 
   if (event.type === "commentary") {
-    for (const peer of peersByMatch.get(event.commentary.matchId) ?? []) sendJson(peer.socket, event);
+    for (const peer of peersByMatch.get(event.commentary.matchId) ?? [])
+      sendJson(peer.socket, event);
     return;
   }
 
-  for (const peer of peersByMatch.get(event.matchId) ?? []) sendJson(peer.socket, event);
+  for (const peer of peersByMatch.get(event.matchId) ?? [])
+    sendJson(peer.socket, event);
 }
 
 export function publishBall(event: BallEvent): void {
@@ -336,7 +382,10 @@ export function publishCommentary(commentary: CommentaryBroadcast): void {
   publishToRedis(event);
 }
 
-export function publishLeaderboard(matchId: string, leaderboard: LeaderboardEntry[]): void {
+export function publishLeaderboard(
+  matchId: string,
+  leaderboard: LeaderboardEntry[],
+): void {
   const event: RealtimeEvent = { type: "leaderboard", matchId, leaderboard };
   dispatchRealtimeEvent(event);
   publishToRedis(event);
@@ -346,7 +395,7 @@ export async function attachRealtime(server: HttpServer): Promise<() => void> {
   const webSocketServer = new WebSocketServer({
     noServer: true,
     maxPayload: 1_024,
-    perMessageDeflate: false
+    perMessageDeflate: false,
   });
 
   await connectRealtimeBus(dispatchRealtimeEvent);
@@ -366,9 +415,14 @@ export async function attachRealtime(server: HttpServer): Promise<() => void> {
 
     const matchId = matchIdSchema.safeParse(url.searchParams.get("matchId"));
     const sinceText = url.searchParams.get("since") ?? "0";
-    const since = /^(0|[1-9]\d*)$/.test(sinceText) ? Number(sinceText) : Number.NaN;
+    const since = /^(0|[1-9]\d*)$/.test(sinceText)
+      ? Number(sinceText)
+      : Number.NaN;
     const ip = request.socket.remoteAddress ?? "unknown";
-    const totalConnections = [...connectionCountByIp.values()].reduce((sum, count) => sum + count, 0);
+    const totalConnections = [...connectionCountByIp.values()].reduce(
+      (sum, count) => sum + count,
+      0,
+    );
 
     if (!matchId.success || !Number.isSafeInteger(since) || since < 0) {
       rejectUpgrade(socket, 400, "Bad Request");
@@ -390,11 +444,13 @@ export async function attachRealtime(server: HttpServer): Promise<() => void> {
         draining: false,
         alive: true,
         removed: false,
-        pending: new Map()
+        pending: new Map(),
       };
 
       addPeer(peer);
-      webSocket.on("pong", () => { peer.alive = true; });
+      webSocket.on("pong", () => {
+        peer.alive = true;
+      });
 
       webSocket.on("message", () => {
         webSocket.close(1008, "This connection is read-only.");
@@ -402,7 +458,10 @@ export async function attachRealtime(server: HttpServer): Promise<() => void> {
 
       webSocket.on("close", () => removePeer(peer));
       webSocket.on("error", (error) => {
-        logger.debug({ message: error.message, matchId: peer.matchId }, "WebSocket client error");
+        logger.debug(
+          { message: error.message, matchId: peer.matchId },
+          "WebSocket client error",
+        );
         removePeer(peer);
       });
 

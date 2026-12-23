@@ -28,24 +28,31 @@ export function getNextOverNumber(legalBalls: number): number {
 export function isPredictionOpen(
   legalBalls: number,
   startedOverIndex: number,
-  requestedOver: number
+  requestedOver: number,
 ): boolean {
-  return requestedOver === getNextOverNumber(legalBalls) &&
-    startedOverIndex < requestedOver - 1;
+  return (
+    requestedOver === getNextOverNumber(legalBalls) &&
+    startedOverIndex < requestedOver - 1
+  );
 }
 
 const bucketOrder: RunsBucket[] = ["0-5", "6-10", "11+"];
 
-export function scorePrediction(predicted: RunsBucket, actual: RunsBucket): number {
+export function scorePrediction(
+  predicted: RunsBucket,
+  actual: RunsBucket,
+): number {
   if (predicted === actual) return 10;
-  const distance = Math.abs(bucketOrder.indexOf(predicted) - bucketOrder.indexOf(actual));
+  const distance = Math.abs(
+    bucketOrder.indexOf(predicted) - bucketOrder.indexOf(actual),
+  );
   return distance === 1 ? 3 : 0;
 }
 
 export async function placePrediction(
   matchId: string,
   user: { id: string; name: string },
-  input: PredictionInput
+  input: PredictionInput,
 ) {
   const session = await mongoose.startSession();
   let created: unknown;
@@ -54,33 +61,64 @@ export async function placePrediction(
     await session.withTransaction(async () => {
       const match = await MatchModel.findById(matchId).session(session);
       if (!match) {
-        throw new AppError(404, "MATCH_NOT_FOUND", "The requested match was not found.");
+        throw new AppError(
+          404,
+          "MATCH_NOT_FOUND",
+          "The requested match was not found.",
+        );
       }
       if (match.status !== "live") {
-        throw new AppError(409, "MATCH_NOT_LIVE", "Predictions are only open for live matches.");
+        throw new AppError(
+          409,
+          "MATCH_NOT_LIVE",
+          "Predictions are only open for live matches.",
+        );
       }
       if (match.source === "cricketdata" && !match.hasBallByBall) {
         throw new AppError(
           409,
           "BALL_BY_BALL_REQUIRED",
-          "Predictions are unavailable for this external match until verified ball-by-ball data is connected."
+          "Predictions are unavailable for this external match until verified ball-by-ball data is connected.",
         );
       }
       if (input.innings !== match.innings) {
-        throw new AppError(409, "INNINGS_MISMATCH", "Predictions must target the active innings.");
+        throw new AppError(
+          409,
+          "INNINGS_MISMATCH",
+          "Predictions must target the active innings.",
+        );
       }
 
-      const maximumOvers = match.format === "T20" ? 20 : match.format === "ODI" ? 50 : 450;
+      const maximumOvers =
+        match.format === "T20" ? 20 : match.format === "ODI" ? 50 : 450;
       if (input.over > maximumOvers) {
-        throw new AppError(400, "PREDICTION_OVER_INVALID", "The requested over is outside this match format.");
+        throw new AppError(
+          400,
+          "PREDICTION_OVER_INVALID",
+          "The requested over is outside this match format.",
+        );
       }
 
       // The public API uses cricket's familiar one-based over numbers.
-      if (!isPredictionOpen(match.score.legalBalls, match.startedOverIndex, input.over)) {
+      if (
+        !isPredictionOpen(
+          match.score.legalBalls,
+          match.startedOverIndex,
+          input.over,
+        )
+      ) {
         if (input.over !== getNextOverNumber(match.score.legalBalls)) {
-          throw new AppError(409, "PREDICTION_OVER_INVALID", "Predictions must target the next unstarted over.");
+          throw new AppError(
+            409,
+            "PREDICTION_OVER_INVALID",
+            "Predictions must target the next unstarted over.",
+          );
         }
-        throw new AppError(409, "PREDICTION_LOCKED", "Predictions are locked once an over has started.");
+        throw new AppError(
+          409,
+          "PREDICTION_LOCKED",
+          "Predictions are locked once an over has started.",
+        );
       }
 
       // A write to the match document makes this transaction conflict with the first ball of the over.
@@ -88,19 +126,21 @@ export async function placePrediction(
       await match.save({ session });
 
       const [prediction] = await PredictionModel.create(
-        [{
-          matchId,
-          cycle: match.cycle,
-          userId: new mongoose.Types.ObjectId(user.id),
-          userName: user.name,
-          innings: input.innings,
-          over: input.over - 1,
-          bucket: input.bucket,
-          actualBucket: null,
-          points: 0,
-          scored: false
-        }],
-        { session }
+        [
+          {
+            matchId,
+            cycle: match.cycle,
+            userId: new mongoose.Types.ObjectId(user.id),
+            userName: user.name,
+            innings: input.innings,
+            over: input.over - 1,
+            bucket: input.bucket,
+            actualBucket: null,
+            points: 0,
+            scored: false,
+          },
+        ],
+        { session },
       );
 
       created = prediction?.toObject();
@@ -112,7 +152,11 @@ export async function placePrediction(
       "code" in error &&
       error.code === 11000
     ) {
-      throw new AppError(409, "PREDICTION_ALREADY_SUBMITTED", "You have already predicted this over.");
+      throw new AppError(
+        409,
+        "PREDICTION_ALREADY_SUBMITTED",
+        "You have already predicted this over.",
+      );
     }
     throw error;
   } finally {
@@ -126,11 +170,11 @@ export async function scorePredictionsForOver(
   matchId: string,
   cycle: number,
   innings: number,
-  overIndex: number
+  overIndex: number,
 ): Promise<void> {
   const totals = await BallModel.aggregate<{ runs: number }>([
     { $match: { matchId, cycle, innings, overIndex } },
-    { $group: { _id: null, runs: { $sum: "$totalRuns" } } }
+    { $group: { _id: null, runs: { $sum: "$totalRuns" } } },
   ]);
 
   const actualBucket = bucketRuns(totals[0]?.runs ?? 0);
@@ -139,7 +183,7 @@ export async function scorePredictionsForOver(
     cycle,
     innings,
     over: overIndex,
-    scored: false
+    scored: false,
   }).select("_id bucket");
 
   if (pending.length === 0) return;
@@ -152,13 +196,16 @@ export async function scorePredictionsForOver(
         update: {
           $set: {
             actualBucket,
-            points: scorePrediction(prediction.bucket as RunsBucket, actualBucket),
+            points: scorePrediction(
+              prediction.bucket as RunsBucket,
+              actualBucket,
+            ),
             scored: true,
-            scoredAt
-          }
-        }
-      }
-    }))
+            scoredAt,
+          },
+        },
+      },
+    })),
   );
 
   // Fans subscribed to the match receive fresh leaderboard points after scoring.
@@ -174,9 +221,9 @@ export async function getLeaderboard(matchId: string) {
         points: { $sum: "$points" },
         predictions: { $sum: 1 },
         exactPredictions: {
-          $sum: { $cond: [{ $eq: ["$bucket", "$actualBucket"] }, 1, 0] }
-        }
-      }
+          $sum: { $cond: [{ $eq: ["$bucket", "$actualBucket"] }, 1, 0] },
+        },
+      },
     },
     { $sort: { points: -1, exactPredictions: -1, predictions: 1, _id: 1 } },
     { $limit: 100 },
@@ -185,8 +232,8 @@ export async function getLeaderboard(matchId: string) {
         from: "users",
         localField: "_id",
         foreignField: "_id",
-        as: "user"
-      }
+        as: "user",
+      },
     },
     { $unwind: "$user" },
     {
@@ -196,8 +243,8 @@ export async function getLeaderboard(matchId: string) {
         name: "$user.name",
         points: 1,
         predictions: 1,
-        exactPredictions: 1
-      }
-    }
+        exactPredictions: 1,
+      },
+    },
   ]);
 }

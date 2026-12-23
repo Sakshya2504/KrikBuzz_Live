@@ -6,7 +6,7 @@ import { createSimulatedDelivery } from "./demo-simulator.service.js";
 describe("demo ball generator", () => {
   it("always returns a valid delivery input", () => {
     for (let index = 0; index < 500; index += 1) {
-      const input = createSimulatedDelivery(index % 2 + 1);
+      const input = createSimulatedDelivery((index % 2) + 1);
       assert.equal(deliveryInputSchema.safeParse(input).success, true);
     }
   });

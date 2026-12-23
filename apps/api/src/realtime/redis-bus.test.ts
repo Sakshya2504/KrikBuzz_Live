@@ -23,8 +23,8 @@ test("the Redis bus accepts valid ball events", () => {
       totalRuns: 4,
       isLegalDelivery: true,
       wicket: null,
-      occurredAt: new Date().toISOString()
-    }
+      occurredAt: new Date().toISOString(),
+    },
   });
 
   assert.ok(envelope);
@@ -32,17 +32,26 @@ test("the Redis bus accepts valid ball events", () => {
 });
 
 test("the Redis bus rejects malformed and untrusted event payloads", () => {
-  assert.equal(parseRealtimeEnvelope({ instanceId: "not-a-uuid", event: {} }), null);
-  assert.equal(parseRealtimeEnvelope({
-    instanceId: randomUUID(),
-    event: { type: "chat", message: { text: "missing the rest of the message" } }
-  }), null);
+  assert.equal(
+    parseRealtimeEnvelope({ instanceId: "not-a-uuid", event: {} }),
+    null,
+  );
+  assert.equal(
+    parseRealtimeEnvelope({
+      instanceId: randomUUID(),
+      event: {
+        type: "chat",
+        message: { text: "missing the rest of the message" },
+      },
+    }),
+    null,
+  );
 });
 
 test("the Redis bus accepts a synchronization signal after reconnect", () => {
   const envelope = parseRealtimeEnvelope({
     instanceId: randomUUID(),
-    event: { type: "sync" }
+    event: { type: "sync" },
   });
 
   assert.ok(envelope);

@@ -1,5 +1,9 @@
 import mongoose from "mongoose";
-import { ballEventSchema, type BallEvent, type DeliveryInput } from "@krikbuzz/contracts";
+import {
+  ballEventSchema,
+  type BallEvent,
+  type DeliveryInput,
+} from "@krikbuzz/contracts";
 import { AppError } from "../lib/app-error.js";
 import { logger } from "../lib/logger.js";
 import { BallModel } from "../models/ball.model.js";
@@ -19,7 +23,7 @@ export async function ensureDemoMatch(): Promise<void> {
         status: "live",
         teams: [
           { name: "India", shortName: "IND" },
-          { name: "Australia", shortName: "AUS" }
+          { name: "Australia", shortName: "AUS" },
         ],
         innings: 1,
         battingTeamIndex: 0,
@@ -29,16 +33,19 @@ export async function ensureDemoMatch(): Promise<void> {
         latestSeq: 0,
         startedOverIndex: -1,
         predictionLockVersion: 0,
-        startedAt: new Date()
-      }
+        startedAt: new Date(),
+      },
     },
-    { upsert: true }
+    { upsert: true },
   );
 
   // Migrate the original Segment 2 demo match without resetting any persisted score.
-  const existingDemo = await MatchModel.findById("demo").select("score.legalBalls").lean();
+  const existingDemo = await MatchModel.findById("demo")
+    .select("score.legalBalls")
+    .lean();
   const legalBalls = existingDemo?.score.legalBalls ?? 0;
-  const inferredStartedOver = legalBalls === 0 ? -1 : Math.floor((legalBalls - 1) / 6);
+  const inferredStartedOver =
+    legalBalls === 0 ? -1 : Math.floor((legalBalls - 1) / 6);
 
   await MatchModel.updateOne(
     {
@@ -46,25 +53,28 @@ export async function ensureDemoMatch(): Promise<void> {
       $or: [
         { cycle: { $exists: false } },
         { startedOverIndex: { $exists: false } },
-        { predictionLockVersion: { $exists: false } }
-      ]
+        { predictionLockVersion: { $exists: false } },
+      ],
     },
     {
       $set: {
         cycle: 0,
         startedOverIndex: inferredStartedOver,
-        predictionLockVersion: 0
-      }
-    }
+        predictionLockVersion: 0,
+      },
+    },
   );
 
   await BallModel.updateMany(
     { matchId: "demo", cycle: { $exists: false } },
-    { $set: { cycle: 0 } }
+    { $set: { cycle: 0 } },
   );
 }
 
-export async function recordDelivery(matchId: string, input: DeliveryInput): Promise<BallEvent> {
+export async function recordDelivery(
+  matchId: string,
+  input: DeliveryInput,
+): Promise<BallEvent> {
   const session = await mongoose.startSession();
   let createdBall: BallEvent | undefined;
   let eventCycle = 0;
@@ -76,16 +86,32 @@ export async function recordDelivery(matchId: string, input: DeliveryInput): Pro
     await session.withTransaction(async () => {
       const match = await MatchModel.findById(matchId).session(session);
       if (!match) {
-        throw new AppError(404, "MATCH_NOT_FOUND", "The requested match was not found.");
+        throw new AppError(
+          404,
+          "MATCH_NOT_FOUND",
+          "The requested match was not found.",
+        );
       }
       if (match.status !== "live") {
-        throw new AppError(409, "MATCH_NOT_LIVE", "Deliveries can only be recorded for a live match.");
+        throw new AppError(
+          409,
+          "MATCH_NOT_LIVE",
+          "Deliveries can only be recorded for a live match.",
+        );
       }
       if (input.innings !== match.innings) {
-        throw new AppError(409, "INNINGS_MISMATCH", "The delivery does not belong to the active innings.");
+        throw new AppError(
+          409,
+          "INNINGS_MISMATCH",
+          "The delivery does not belong to the active innings.",
+        );
       }
       if (match.score.wickets >= 10 || match.score.legalBalls >= 120) {
-        throw new AppError(409, "INNINGS_COMPLETE", "The innings has already ended.");
+        throw new AppError(
+          409,
+          "INNINGS_COMPLETE",
+          "The innings has already ended.",
+        );
       }
 
       const calculated = calculateDelivery(input);
@@ -98,7 +124,10 @@ export async function recordDelivery(matchId: string, input: DeliveryInput): Pro
       match.score.extras += calculated.extraRuns;
       match.score.legalBalls += calculated.isLegalDelivery ? 1 : 0;
       match.score.wickets += calculated.countsAsWicket ? 1 : 0;
-      match.score.runRate = calculateRunRate(match.score.runs, match.score.legalBalls);
+      match.score.runRate = calculateRunRate(
+        match.score.runs,
+        match.score.legalBalls,
+      );
       match.nextBallSeq += 1;
       match.latestSeq = seq;
       match.startedOverIndex = Math.max(match.startedOverIndex, overIndex);
@@ -106,31 +135,35 @@ export async function recordDelivery(matchId: string, input: DeliveryInput): Pro
       await match.save({ session });
 
       const [ball] = await BallModel.create(
-        [{
-          matchId,
-          cycle: match.cycle,
-          seq,
-          innings: input.innings,
-          overIndex,
-          legalBallNumber,
-          batter: input.batter,
-          nonStriker: input.nonStriker,
-          bowler: input.bowler,
-          batterRuns: input.batterRuns,
-          extras: input.extras,
-          extraRuns: calculated.extraRuns,
-          totalRuns: calculated.totalRuns,
-          isLegalDelivery: calculated.isLegalDelivery,
-          wicket: input.wicket
-            ? { ...input.wicket, countsAsWicket: calculated.countsAsWicket }
-            : null,
-          occurredAt: new Date()
-        }],
-        { session }
+        [
+          {
+            matchId,
+            cycle: match.cycle,
+            seq,
+            innings: input.innings,
+            overIndex,
+            legalBallNumber,
+            batter: input.batter,
+            nonStriker: input.nonStriker,
+            bowler: input.bowler,
+            batterRuns: input.batterRuns,
+            extras: input.extras,
+            extraRuns: calculated.extraRuns,
+            totalRuns: calculated.totalRuns,
+            isLegalDelivery: calculated.isLegalDelivery,
+            wicket: input.wicket
+              ? { ...input.wicket, countsAsWicket: calculated.countsAsWicket }
+              : null,
+            occurredAt: new Date(),
+          },
+        ],
+        { session },
       );
 
       if (!ball) {
-        throw new Error("The delivery insert did not return a persisted record.");
+        throw new Error(
+          "The delivery insert did not return a persisted record.",
+        );
       }
 
       const persistedBall = ball.toObject();
@@ -159,12 +192,14 @@ export async function recordDelivery(matchId: string, input: DeliveryInput): Pro
         totalRuns: persistedBall.totalRuns,
         isLegalDelivery: persistedBall.isLegalDelivery,
         wicket: persistedBall.wicket,
-        occurredAt: persistedBall.occurredAt.toISOString()
+        occurredAt: persistedBall.occurredAt.toISOString(),
       });
     });
 
     if (!createdBall) {
-      throw new Error("The delivery transaction completed without producing an event.");
+      throw new Error(
+        "The delivery transaction completed without producing an event.",
+      );
     }
 
     // Both optional AI work and points calculation run after the committed ball.
@@ -176,16 +211,22 @@ export async function recordDelivery(matchId: string, input: DeliveryInput): Pro
         seq: createdBall.seq,
         cycle: eventCycle,
         innings: eventInnings,
-        over: eventOver
+        over: eventOver,
       };
 
-      void scorePredictionsForOver(matchId, eventCycle, eventInnings, eventOver).catch((error: unknown) => {
+      void scorePredictionsForOver(
+        matchId,
+        eventCycle,
+        eventInnings,
+        eventOver,
+      ).catch((error: unknown) => {
         logger.error(
           {
             ...scoringContext,
-            message: error instanceof Error ? error.message : "Unknown scoring error"
+            message:
+              error instanceof Error ? error.message : "Unknown scoring error",
           },
-          "Prediction scoring failed after a committed delivery"
+          "Prediction scoring failed after a committed delivery",
         );
       });
     }

@@ -6,43 +6,54 @@ import { MatchModel } from "../models/match.model.js";
 import { scheduleExternalSnapshotCommentary } from "./gemini-match-intelligence.service.js";
 import { statusFromProvider } from "./provider-match-status.js";
 
-const providerScoreSchema = z.object({
-  r: z.coerce.number().int().min(0).optional(),
-  w: z.coerce.number().int().min(0).max(10).optional(),
-  o: z.union([z.number(), z.string()]).nullish(),
-  inning: z.string().nullish()
-}).passthrough();
+const providerScoreSchema = z
+  .object({
+    r: z.coerce.number().int().min(0).optional(),
+    w: z.coerce.number().int().min(0).max(10).optional(),
+    o: z.union([z.number(), z.string()]).nullish(),
+    inning: z.string().nullish(),
+  })
+  .passthrough();
 
-const providerTeamInfoSchema = z.object({
-  name: z.string().nullish(),
-  shortname: z.string().nullish(),
-  img: z.string().nullish()
-}).passthrough();
+const providerTeamInfoSchema = z
+  .object({
+    name: z.string().nullish(),
+    shortname: z.string().nullish(),
+    img: z.string().nullish(),
+  })
+  .passthrough();
 
-const providerMatchSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1),
-  matchType: z.string().nullish(),
-  status: z.string().nullish(),
-  venue: z.string().nullish(),
-  date: z.string().nullish(),
-  dateTimeGMT: z.string().nullish(),
-  teams: z.array(z.string()).nullish(),
-  teamInfo: z.array(providerTeamInfoSchema).nullish(),
-  score: z.array(providerScoreSchema).nullish(),
-  matchStarted: z.boolean().nullish(),
-  matchEnded: z.boolean().nullish(),
-  fantasyEnabled: z.boolean().nullish()
-}).passthrough();
+const providerMatchSchema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    matchType: z.string().nullish(),
+    status: z.string().nullish(),
+    venue: z.string().nullish(),
+    date: z.string().nullish(),
+    dateTimeGMT: z.string().nullish(),
+    teams: z.array(z.string()).nullish(),
+    teamInfo: z.array(providerTeamInfoSchema).nullish(),
+    score: z.array(providerScoreSchema).nullish(),
+    matchStarted: z.boolean().nullish(),
+    matchEnded: z.boolean().nullish(),
+    fantasyEnabled: z.boolean().nullish(),
+  })
+  .passthrough();
 
-const providerResponseSchema = z.object({
-  status: z.string(),
-  data: z.array(providerMatchSchema).default([]),
-  info: z.object({
-    hitsToday: z.coerce.number().int().min(0).optional(),
-    hitsLimit: z.coerce.number().int().min(0).optional()
-  }).passthrough().nullish()
-}).passthrough();
+const providerResponseSchema = z
+  .object({
+    status: z.string(),
+    data: z.array(providerMatchSchema).default([]),
+    info: z
+      .object({
+        hitsToday: z.coerce.number().int().min(0).optional(),
+        hitsLimit: z.coerce.number().int().min(0).optional(),
+      })
+      .passthrough()
+      .nullish(),
+  })
+  .passthrough();
 
 export interface LiveCricketMatch {
   id: string;
@@ -54,8 +65,17 @@ export interface LiveCricketMatch {
   date: string | null;
   dateTimeGMT: string | null;
   teams: string[];
-  teamInfo: Array<{ name: string | null; shortName: string | null; image: string | null }>;
-  score: Array<{ runs: number | null; wickets: number | null; overs: string | null; inning: string | null }>;
+  teamInfo: Array<{
+    name: string | null;
+    shortName: string | null;
+    image: string | null;
+  }>;
+  score: Array<{
+    runs: number | null;
+    wickets: number | null;
+    overs: string | null;
+    inning: string | null;
+  }>;
   matchStarted: boolean | null;
   matchEnded: boolean | null;
   fantasyEnabled: boolean;
@@ -99,7 +119,12 @@ function parseLegalBalls(overs: string | null): number {
 
   const completedOvers = Number(match[1]);
   const ballsInOver = Number(match[2] ?? "0");
-  if (!Number.isSafeInteger(completedOvers) || !Number.isSafeInteger(ballsInOver) || ballsInOver > 5) return 0;
+  if (
+    !Number.isSafeInteger(completedOvers) ||
+    !Number.isSafeInteger(ballsInOver) ||
+    ballsInOver > 5
+  )
+    return 0;
   return completedOvers * 6 + ballsInOver;
 }
 
@@ -110,21 +135,42 @@ function matchFormat(matchType: string | null): "T20" | "ODI" | "Test" {
   return "T20";
 }
 
-function teamShortName(name: string, teamInfo: LiveCricketMatch["teamInfo"]): string {
-  const info = teamInfo.find((team) => team.name?.toLowerCase() === name.toLowerCase());
+function teamShortName(
+  name: string,
+  teamInfo: LiveCricketMatch["teamInfo"],
+): string {
+  const info = teamInfo.find(
+    (team) => team.name?.toLowerCase() === name.toLowerCase(),
+  );
   if (info?.shortName) return info.shortName.slice(0, 8).toUpperCase();
   const words = name.split(/\s+/).filter(Boolean);
-  if (words.length > 1) return words.map((word) => word[0]).join("").slice(0, 8).toUpperCase();
-  return name.replace(/[^a-z0-9]/gi, "").slice(0, 3).toUpperCase() || "TEAM";
+  if (words.length > 1)
+    return words
+      .map((word) => word[0])
+      .join("")
+      .slice(0, 8)
+      .toUpperCase();
+  return (
+    name
+      .replace(/[^a-z0-9]/gi, "")
+      .slice(0, 3)
+      .toUpperCase() || "TEAM"
+  );
 }
 
-function normalizeMatch(match: z.infer<typeof providerMatchSchema>): LiveCricketMatch {
+function normalizeMatch(
+  match: z.infer<typeof providerMatchSchema>,
+): LiveCricketMatch {
   const teamInfo = (match.teamInfo ?? []).map((team) => ({
     name: clean(team.name),
     shortName: clean(team.shortname),
-    image: clean(team.img)
+    image: clean(team.img),
   }));
-  const teams = match.teams ?? teamInfo.map((team) => team.name).filter((name): name is string => Boolean(name));
+  const teams =
+    match.teams ??
+    teamInfo
+      .map((team) => team.name)
+      .filter((name): name is string => Boolean(name));
 
   const normalized: LiveCricketMatch = {
     id: match.id,
@@ -141,7 +187,7 @@ function normalizeMatch(match: z.infer<typeof providerMatchSchema>): LiveCricket
       runs: item.r ?? null,
       wickets: item.w ?? null,
       overs: item.o == null ? null : String(item.o),
-      inning: clean(item.inning)
+      inning: clean(item.inning),
     })),
     matchStarted: match.matchStarted ?? null,
     matchEnded: match.matchEnded ?? null,
@@ -154,8 +200,8 @@ function normalizeMatch(match: z.infer<typeof providerMatchSchema>): LiveCricket
       // CurrentMatches is a score snapshot endpoint. The app will not claim ball-level support
       // until a licensed Fantasy Ball-by-Ball adapter has been configured and verified.
       verifiedBallByBall: false,
-      overPredictions: false
-    }
+      overPredictions: false,
+    },
   };
 
   return normalized;
@@ -168,11 +214,17 @@ function scoreSnapshot(match: LiveCricketMatch) {
   const legalBalls = parseLegalBalls(current?.overs ?? null);
   const inningText = (current?.inning ?? "").toLowerCase();
   const inningsMatch = /inning\s*([1-4])/.exec(inningText);
-  const innings = Number(inningsMatch?.[1] ?? Math.min(Math.max(match.score.length, 1), 4));
-  const teamIndex = match.teams.findIndex((team) => inningText.includes(team.toLowerCase()));
+  const innings = Number(
+    inningsMatch?.[1] ?? Math.min(Math.max(match.score.length, 1), 4),
+  );
+  const teamIndex = match.teams.findIndex((team) =>
+    inningText.includes(team.toLowerCase()),
+  );
   const battingTeamIndex = teamIndex >= 0 ? teamIndex : (innings - 1) % 2;
-  const runRate = legalBalls > 0 ? Number((runs / (legalBalls / 6)).toFixed(2)) : 0;
-  const startedOverIndex = legalBalls === 0 ? -1 : Math.floor((legalBalls - 1) / 6);
+  const runRate =
+    legalBalls > 0 ? Number((runs / (legalBalls / 6)).toFixed(2)) : 0;
+  const startedOverIndex =
+    legalBalls === 0 ? -1 : Math.floor((legalBalls - 1) / 6);
   const startedAtValue = match.dateTimeGMT ?? match.date;
   const startedAt = startedAtValue ? new Date(startedAtValue) : null;
 
@@ -185,12 +237,16 @@ function scoreSnapshot(match: LiveCricketMatch) {
     innings: Math.max(1, Math.min(4, innings)),
     battingTeamIndex,
     startedOverIndex,
-    startedAt: startedAt && !Number.isNaN(startedAt.getTime()) ? startedAt : null,
-    currentInning: current?.inning ?? null
+    startedAt:
+      startedAt && !Number.isNaN(startedAt.getTime()) ? startedAt : null,
+    currentInning: current?.inning ?? null,
   };
 }
 
-async function persistProviderMatches(matches: LiveCricketMatch[], fetchedAt: Date): Promise<LiveCricketMatch[]> {
+async function persistProviderMatches(
+  matches: LiveCricketMatch[],
+  fetchedAt: Date,
+): Promise<LiveCricketMatch[]> {
   const result: LiveCricketMatch[] = [];
 
   for (const providerMatch of matches) {
@@ -203,14 +259,17 @@ async function persistProviderMatches(matches: LiveCricketMatch[], fetchedAt: Da
     const snapshot = scoreSnapshot(providerMatch);
     const teams = providerMatch.teams.map((name) => ({
       name: name.slice(0, 80),
-      shortName: teamShortName(name, providerMatch.teamInfo)
+      shortName: teamShortName(name, providerMatch.teamInfo),
     }));
 
     const existing = await MatchModel.findById(internalMatchId)
-      .select("latestSeq nextBallSeq providerSnapshotSeq hasBallByBall cycle predictionLockVersion startedOverIndex score innings battingTeamIndex status teams title")
+      .select(
+        "latestSeq nextBallSeq providerSnapshotSeq hasBallByBall cycle predictionLockVersion startedOverIndex score innings battingTeamIndex status teams title",
+      )
       .lean();
 
-    const changed = !existing ||
+    const changed =
+      !existing ||
       existing.score.runs !== snapshot.runs ||
       existing.score.wickets !== snapshot.wickets ||
       existing.score.legalBalls !== snapshot.legalBalls ||
@@ -246,39 +305,50 @@ async function persistProviderMatches(matches: LiveCricketMatch[], fetchedAt: Da
             wickets: snapshot.wickets,
             legalBalls: snapshot.legalBalls,
             extras: existing?.hasBallByBall ? (existing.score.extras ?? 0) : 0,
-            runRate: snapshot.runRate
+            runRate: snapshot.runRate,
           },
-          startedOverIndex: existing?.hasBallByBall && existing.innings === snapshot.innings
-            ? (existing.startedOverIndex ?? snapshot.startedOverIndex)
-            : snapshot.startedOverIndex,
+          startedOverIndex:
+            existing?.hasBallByBall && existing.innings === snapshot.innings
+              ? (existing.startedOverIndex ?? snapshot.startedOverIndex)
+              : snapshot.startedOverIndex,
           latestSeq,
-          nextBallSeq: existing?.hasBallByBall ? (existing.nextBallSeq ?? latestSeq + 1) : 1,
+          nextBallSeq: existing?.hasBallByBall
+            ? (existing.nextBallSeq ?? latestSeq + 1)
+            : 1,
           cycle: existing?.cycle ?? 0,
           predictionLockVersion: existing?.predictionLockVersion ?? 0,
-          ...(snapshot.startedAt ? { startedAt: snapshot.startedAt } : {})
-        }
+          ...(snapshot.startedAt ? { startedAt: snapshot.startedAt } : {}),
+        },
       },
-      { upsert: true }
+      { upsert: true },
     );
 
     const oldOvers = existing?.score.legalBalls ?? 0;
-    const crossedOver = Math.floor(snapshot.legalBalls / 6) > Math.floor(oldOvers / 6);
+    const crossedOver =
+      Math.floor(snapshot.legalBalls / 6) > Math.floor(oldOvers / 6);
     const addedWicket = snapshot.wickets > (existing?.score.wickets ?? 0);
-    const changedInnings = snapshot.innings !== (existing?.innings ?? snapshot.innings);
+    const changedInnings =
+      snapshot.innings !== (existing?.innings ?? snapshot.innings);
     const shouldGenerateSnapshotNote =
       statusFromProvider(providerMatch) === "live" &&
       providerMatch.score.length > 0 &&
-      ( !existing || crossedOver || addedWicket || changedInnings );
+      (!existing || crossedOver || addedWicket || changedInnings);
 
     if (changed && shouldGenerateSnapshotNote && providerSnapshotSeq > 0) {
-      void scheduleExternalSnapshotCommentary(internalMatchId, providerSnapshotSeq).catch((error: unknown) => {
+      void scheduleExternalSnapshotCommentary(
+        internalMatchId,
+        providerSnapshotSeq,
+      ).catch((error: unknown) => {
         logger.warn(
           {
             matchId: internalMatchId,
             sourceSeq: providerSnapshotSeq,
-            message: error instanceof Error ? error.message : "Unknown commentary scheduling error"
+            message:
+              error instanceof Error
+                ? error.message
+                : "Unknown commentary scheduling error",
           },
-          "External match snapshot commentary could not be scheduled"
+          "External match snapshot commentary could not be scheduled",
         );
       });
     }
@@ -289,8 +359,10 @@ async function persistProviderMatches(matches: LiveCricketMatch[], fetchedAt: Da
       featureSupport: {
         ...providerMatch.featureSupport,
         verifiedBallByBall: existing?.hasBallByBall ?? false,
-        overPredictions: (existing?.hasBallByBall ?? false) && statusFromProvider(providerMatch) === "live"
-      }
+        overPredictions:
+          (existing?.hasBallByBall ?? false) &&
+          statusFromProvider(providerMatch) === "live",
+      },
     });
   }
 
@@ -310,42 +382,68 @@ async function fetchProviderMatches(): Promise<ProviderCache> {
     response = await fetch(url, {
       method: "GET",
       headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(10_000)
+      signal: AbortSignal.timeout(10_000),
     });
   } catch {
-    logger.warn("CricketData provider request failed before receiving a response");
-    throw new AppError(502, "CRICKET_PROVIDER_UNAVAILABLE", "The live cricket provider could not be reached.");
+    logger.warn(
+      "CricketData provider request failed before receiving a response",
+    );
+    throw new AppError(
+      502,
+      "CRICKET_PROVIDER_UNAVAILABLE",
+      "The live cricket provider could not be reached.",
+    );
   }
 
   if (!response.ok) {
-    logger.warn({ statusCode: response.status }, "CricketData provider returned an HTTP error");
-    throw new AppError(502, "CRICKET_PROVIDER_UNAVAILABLE", "The live cricket provider returned an unsuccessful response.");
+    logger.warn(
+      { statusCode: response.status },
+      "CricketData provider returned an HTTP error",
+    );
+    throw new AppError(
+      502,
+      "CRICKET_PROVIDER_UNAVAILABLE",
+      "The live cricket provider returned an unsuccessful response.",
+    );
   }
 
   let rawPayload: unknown;
   try {
     rawPayload = await response.json();
   } catch {
-    throw new AppError(502, "CRICKET_PROVIDER_INVALID_RESPONSE", "The live cricket provider returned invalid JSON.");
+    throw new AppError(
+      502,
+      "CRICKET_PROVIDER_INVALID_RESPONSE",
+      "The live cricket provider returned invalid JSON.",
+    );
   }
 
   const parsed = providerResponseSchema.safeParse(rawPayload);
   if (!parsed.success || parsed.data.status.toLowerCase() !== "success") {
-    logger.warn("CricketData provider response did not match the expected success format");
-    throw new AppError(502, "CRICKET_PROVIDER_INVALID_RESPONSE", "The live cricket provider returned an unexpected response.");
+    logger.warn(
+      "CricketData provider response did not match the expected success format",
+    );
+    throw new AppError(
+      502,
+      "CRICKET_PROVIDER_INVALID_RESPONSE",
+      "The live cricket provider returned an unexpected response.",
+    );
   }
 
   const fetchedAt = new Date();
   const normalizedMatches = parsed.data.data.map(normalizeMatch);
-  const persistedMatches = await persistProviderMatches(normalizedMatches, fetchedAt);
+  const persistedMatches = await persistProviderMatches(
+    normalizedMatches,
+    fetchedAt,
+  );
 
   return {
     fetchedAt: fetchedAt.getTime(),
     matches: persistedMatches,
     quota: {
       hitsToday: parsed.data.info?.hitsToday ?? null,
-      hitsLimit: parsed.data.info?.hitsLimit ?? null
-    }
+      hitsLimit: parsed.data.info?.hitsLimit ?? null,
+    },
   };
 }
 
@@ -356,7 +454,7 @@ function toSnapshot(entry: ProviderCache, stale: boolean): LiveCricketSnapshot {
     stale,
     cacheTtlMs: env.CRICKET_API_CACHE_TTL_MS,
     quota: entry.quota,
-    matches: entry.matches
+    matches: entry.matches,
   };
 }
 
@@ -366,8 +464,12 @@ function toSnapshot(entry: ProviderCache, stale: boolean): LiveCricketSnapshot {
  * process, leaving a small buffer within the lifetime-free plan's 100-hit daily allowance.
  */
 
-
-function summarizeProviderShape(value: unknown, path: string, depth: number, budget: { remaining: number }): unknown {
+function summarizeProviderShape(
+  value: unknown,
+  path: string,
+  depth: number,
+  budget: { remaining: number },
+): unknown {
   if (budget.remaining <= 0) return { path, type: "truncated" };
   budget.remaining -= 1;
 
@@ -378,23 +480,35 @@ function summarizeProviderShape(value: unknown, path: string, depth: number, bud
       path,
       type: "array",
       length: value.length,
-      sample: first === undefined
-        ? null
-        : summarizeProviderShape(first, path + "[0]", depth + 1, budget)
+      sample:
+        first === undefined
+          ? null
+          : summarizeProviderShape(first, path + "[0]", depth + 1, budget),
     };
   }
 
   if (typeof value === "object") {
-    const entries = Object.entries(value as Record<string, unknown>).slice(0, 40);
+    const entries = Object.entries(value as Record<string, unknown>).slice(
+      0,
+      40,
+    );
     return {
       path,
       type: "object",
       keys: entries.map(([key]) => key),
-      children: depth >= 5
-        ? []
-        : entries.slice(0, 20).map(([key, child]) =>
-            summarizeProviderShape(child, path + "." + key, depth + 1, budget)
-          )
+      children:
+        depth >= 5
+          ? []
+          : entries
+              .slice(0, 20)
+              .map(([key, child]) =>
+                summarizeProviderShape(
+                  child,
+                  path + "." + key,
+                  depth + 1,
+                  budget,
+                ),
+              ),
     };
   }
 
@@ -412,18 +526,27 @@ function summarizeProviderShape(value: unknown, path: string, depth: number, bud
  * response shape, not the raw payload or API key. This is a schema discovery
  * step before any delivery ingestion is enabled.
  */
-export async function inspectFantasyScorecard(providerMatchId: string): Promise<{
+export async function inspectFantasyScorecard(
+  providerMatchId: string,
+): Promise<{
   providerMatchId: string;
   endpoint: "match_scorecard";
   inspectedAt: string;
-  quota: { hitsToday: number | null; hitsLimit: number | null; credits: number | null };
+  quota: {
+    hitsToday: number | null;
+    hitsLimit: number | null;
+    credits: number | null;
+  };
   responseShape: unknown;
 }> {
-  if (!env.CRICKET_FANTASY_API_ENABLED || !env.CRICKET_FANTASY_API_ACKNOWLEDGED) {
+  if (
+    !env.CRICKET_FANTASY_API_ENABLED ||
+    !env.CRICKET_FANTASY_API_ACKNOWLEDGED
+  ) {
     throw new AppError(
       503,
       "FANTASY_API_DISABLED",
-      "Fantasy API access is disabled. Enable it only after reviewing the provider's paid-plan and credit rules."
+      "Fantasy API access is disabled. Enable it only after reviewing the provider's paid-plan and credit rules.",
     );
   }
 
@@ -431,10 +554,18 @@ export async function inspectFantasyScorecard(providerMatchId: string): Promise<
     .select("providerFantasyEnabled")
     .lean();
   if (!match) {
-    throw new AppError(404, "EXTERNAL_MATCH_NOT_FOUND", "The external match was not found in the current provider feed.");
+    throw new AppError(
+      404,
+      "EXTERNAL_MATCH_NOT_FOUND",
+      "The external match was not found in the current provider feed.",
+    );
   }
   if (!match.providerFantasyEnabled) {
-    throw new AppError(409, "FANTASY_DATA_UNAVAILABLE", "The provider does not mark Fantasy data as available for this match.");
+    throw new AppError(
+      409,
+      "FANTASY_DATA_UNAVAILABLE",
+      "The provider does not mark Fantasy data as available for this match.",
+    );
   }
 
   const baseUrl = env.CRICKET_API_BASE_URL.endsWith("/")
@@ -450,27 +581,49 @@ export async function inspectFantasyScorecard(providerMatchId: string): Promise<
     response = await fetch(url, {
       method: "GET",
       headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(15_000)
+      signal: AbortSignal.timeout(15_000),
     });
   } catch {
-    logger.warn({ providerMatchId }, "CricketData Fantasy scorecard request failed before a response");
-    throw new AppError(502, "FANTASY_PROVIDER_UNAVAILABLE", "The detailed scorecard provider could not be reached.");
+    logger.warn(
+      { providerMatchId },
+      "CricketData Fantasy scorecard request failed before a response",
+    );
+    throw new AppError(
+      502,
+      "FANTASY_PROVIDER_UNAVAILABLE",
+      "The detailed scorecard provider could not be reached.",
+    );
   }
 
   if (!response.ok) {
-    logger.warn({ providerMatchId, statusCode: response.status }, "CricketData Fantasy scorecard returned an HTTP error");
-    throw new AppError(502, "FANTASY_PROVIDER_UNAVAILABLE", "The detailed scorecard provider returned an unsuccessful response.");
+    logger.warn(
+      { providerMatchId, statusCode: response.status },
+      "CricketData Fantasy scorecard returned an HTTP error",
+    );
+    throw new AppError(
+      502,
+      "FANTASY_PROVIDER_UNAVAILABLE",
+      "The detailed scorecard provider returned an unsuccessful response.",
+    );
   }
 
   let raw: unknown;
   try {
     raw = await response.json();
   } catch {
-    throw new AppError(502, "FANTASY_PROVIDER_INVALID_RESPONSE", "The detailed scorecard provider returned invalid JSON.");
+    throw new AppError(
+      502,
+      "FANTASY_PROVIDER_INVALID_RESPONSE",
+      "The detailed scorecard provider returned invalid JSON.",
+    );
   }
 
   if (typeof raw !== "object" || raw === null || !("status" in raw)) {
-    throw new AppError(502, "FANTASY_PROVIDER_INVALID_RESPONSE", "The detailed scorecard response is missing its status.");
+    throw new AppError(
+      502,
+      "FANTASY_PROVIDER_INVALID_RESPONSE",
+      "The detailed scorecard response is missing its status.",
+    );
   }
 
   const payload = raw as {
@@ -478,9 +631,20 @@ export async function inspectFantasyScorecard(providerMatchId: string): Promise<
     data?: unknown;
     info?: { hitsToday?: unknown; hitsLimit?: unknown; credits?: unknown };
   };
-  if (typeof payload.status !== "string" || payload.status.toLowerCase() !== "success" || payload.data === undefined) {
-    logger.warn({ providerMatchId }, "CricketData Fantasy scorecard did not return a successful data payload");
-    throw new AppError(502, "FANTASY_PROVIDER_INVALID_RESPONSE", "The provider did not return a usable scorecard.");
+  if (
+    typeof payload.status !== "string" ||
+    payload.status.toLowerCase() !== "success" ||
+    payload.data === undefined
+  ) {
+    logger.warn(
+      { providerMatchId },
+      "CricketData Fantasy scorecard did not return a successful data payload",
+    );
+    throw new AppError(
+      502,
+      "FANTASY_PROVIDER_INVALID_RESPONSE",
+      "The provider did not return a usable scorecard.",
+    );
   }
 
   const budget = { remaining: 160 };
@@ -489,39 +653,54 @@ export async function inspectFantasyScorecard(providerMatchId: string): Promise<
     endpoint: "match_scorecard",
     inspectedAt: new Date().toISOString(),
     quota: {
-      hitsToday: typeof payload.info?.hitsToday === "number" ? payload.info.hitsToday : null,
-      hitsLimit: typeof payload.info?.hitsLimit === "number" ? payload.info.hitsLimit : null,
-      credits: typeof payload.info?.credits === "number" ? payload.info.credits : null
+      hitsToday:
+        typeof payload.info?.hitsToday === "number"
+          ? payload.info.hitsToday
+          : null,
+      hitsLimit:
+        typeof payload.info?.hitsLimit === "number"
+          ? payload.info.hitsLimit
+          : null,
+      credits:
+        typeof payload.info?.credits === "number" ? payload.info.credits : null,
     },
-    responseShape: summarizeProviderShape(payload.data, "data", 0, budget)
+    responseShape: summarizeProviderShape(payload.data, "data", 0, budget),
   };
 }
-
 
 /**
  * Manually inspects the configured Fantasy Ball-by-Ball endpoint one time.
  * The endpoint slug is read from server configuration, never supplied by a
  * browser request, so the API key cannot be redirected to another host.
  */
-export async function inspectFantasyBallByBall(providerMatchId: string): Promise<{
+export async function inspectFantasyBallByBall(
+  providerMatchId: string,
+): Promise<{
   providerMatchId: string;
   endpoint: string;
   inspectedAt: string;
-  quota: { hitsToday: number | null; hitsLimit: number | null; credits: number | null };
+  quota: {
+    hitsToday: number | null;
+    hitsLimit: number | null;
+    credits: number | null;
+  };
   responseShape: unknown;
 }> {
-  if (!env.CRICKET_FANTASY_API_ENABLED || !env.CRICKET_FANTASY_API_ACKNOWLEDGED) {
+  if (
+    !env.CRICKET_FANTASY_API_ENABLED ||
+    !env.CRICKET_FANTASY_API_ACKNOWLEDGED
+  ) {
     throw new AppError(
       503,
       "FANTASY_API_DISABLED",
-      "Fantasy API access is disabled. Enable it only after reviewing the provider's paid-plan and credit rules."
+      "Fantasy API access is disabled. Enable it only after reviewing the provider's paid-plan and credit rules.",
     );
   }
   if (!env.CRICKET_FANTASY_BALLS_ENDPOINT) {
     throw new AppError(
       503,
       "FANTASY_BALLS_ENDPOINT_NOT_CONFIGURED",
-      "Set CRICKET_FANTASY_BALLS_ENDPOINT to the exact endpoint slug from your authenticated CricketData documentation."
+      "Set CRICKET_FANTASY_BALLS_ENDPOINT to the exact endpoint slug from your authenticated CricketData documentation.",
     );
   }
 
@@ -529,10 +708,18 @@ export async function inspectFantasyBallByBall(providerMatchId: string): Promise
     .select("providerFantasyEnabled")
     .lean();
   if (!match) {
-    throw new AppError(404, "EXTERNAL_MATCH_NOT_FOUND", "The external match was not found in the current provider feed.");
+    throw new AppError(
+      404,
+      "EXTERNAL_MATCH_NOT_FOUND",
+      "The external match was not found in the current provider feed.",
+    );
   }
   if (!match.providerFantasyEnabled) {
-    throw new AppError(409, "FANTASY_DATA_UNAVAILABLE", "The provider does not mark Fantasy data as available for this match.");
+    throw new AppError(
+      409,
+      "FANTASY_DATA_UNAVAILABLE",
+      "The provider does not mark Fantasy data as available for this match.",
+    );
   }
 
   const baseUrl = env.CRICKET_API_BASE_URL.endsWith("/")
@@ -548,30 +735,53 @@ export async function inspectFantasyBallByBall(providerMatchId: string): Promise
     response = await fetch(url, {
       method: "GET",
       headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(15_000)
+      signal: AbortSignal.timeout(15_000),
     });
   } catch {
-    logger.warn({ providerMatchId, endpoint: env.CRICKET_FANTASY_BALLS_ENDPOINT }, "CricketData Fantasy ball-by-ball request failed before a response");
-    throw new AppError(502, "FANTASY_PROVIDER_UNAVAILABLE", "The Fantasy ball-by-ball provider could not be reached.");
+    logger.warn(
+      { providerMatchId, endpoint: env.CRICKET_FANTASY_BALLS_ENDPOINT },
+      "CricketData Fantasy ball-by-ball request failed before a response",
+    );
+    throw new AppError(
+      502,
+      "FANTASY_PROVIDER_UNAVAILABLE",
+      "The Fantasy ball-by-ball provider could not be reached.",
+    );
   }
 
   if (!response.ok) {
     logger.warn(
-      { providerMatchId, endpoint: env.CRICKET_FANTASY_BALLS_ENDPOINT, statusCode: response.status },
-      "CricketData Fantasy ball-by-ball returned an HTTP error"
+      {
+        providerMatchId,
+        endpoint: env.CRICKET_FANTASY_BALLS_ENDPOINT,
+        statusCode: response.status,
+      },
+      "CricketData Fantasy ball-by-ball returned an HTTP error",
     );
-    throw new AppError(502, "FANTASY_PROVIDER_UNAVAILABLE", "The Fantasy ball-by-ball provider returned an unsuccessful response.");
+    throw new AppError(
+      502,
+      "FANTASY_PROVIDER_UNAVAILABLE",
+      "The Fantasy ball-by-ball provider returned an unsuccessful response.",
+    );
   }
 
   let raw: unknown;
   try {
     raw = await response.json();
   } catch {
-    throw new AppError(502, "FANTASY_PROVIDER_INVALID_RESPONSE", "The Fantasy ball-by-ball provider returned invalid JSON.");
+    throw new AppError(
+      502,
+      "FANTASY_PROVIDER_INVALID_RESPONSE",
+      "The Fantasy ball-by-ball provider returned invalid JSON.",
+    );
   }
 
   if (typeof raw !== "object" || raw === null || !("status" in raw)) {
-    throw new AppError(502, "FANTASY_PROVIDER_INVALID_RESPONSE", "The Fantasy ball-by-ball response is missing its status.");
+    throw new AppError(
+      502,
+      "FANTASY_PROVIDER_INVALID_RESPONSE",
+      "The Fantasy ball-by-ball response is missing its status.",
+    );
   }
 
   const payload = raw as {
@@ -579,9 +789,20 @@ export async function inspectFantasyBallByBall(providerMatchId: string): Promise
     data?: unknown;
     info?: { hitsToday?: unknown; hitsLimit?: unknown; credits?: unknown };
   };
-  if (typeof payload.status !== "string" || payload.status.toLowerCase() !== "success" || payload.data === undefined) {
-    logger.warn({ providerMatchId, endpoint: env.CRICKET_FANTASY_BALLS_ENDPOINT }, "CricketData Fantasy ball-by-ball did not return a successful data payload");
-    throw new AppError(502, "FANTASY_PROVIDER_INVALID_RESPONSE", "The provider did not return a usable ball-by-ball response.");
+  if (
+    typeof payload.status !== "string" ||
+    payload.status.toLowerCase() !== "success" ||
+    payload.data === undefined
+  ) {
+    logger.warn(
+      { providerMatchId, endpoint: env.CRICKET_FANTASY_BALLS_ENDPOINT },
+      "CricketData Fantasy ball-by-ball did not return a successful data payload",
+    );
+    throw new AppError(
+      502,
+      "FANTASY_PROVIDER_INVALID_RESPONSE",
+      "The provider did not return a usable ball-by-ball response.",
+    );
   }
 
   const budget = { remaining: 320 };
@@ -590,17 +811,28 @@ export async function inspectFantasyBallByBall(providerMatchId: string): Promise
     endpoint: env.CRICKET_FANTASY_BALLS_ENDPOINT,
     inspectedAt: new Date().toISOString(),
     quota: {
-      hitsToday: typeof payload.info?.hitsToday === "number" ? payload.info.hitsToday : null,
-      hitsLimit: typeof payload.info?.hitsLimit === "number" ? payload.info.hitsLimit : null,
-      credits: typeof payload.info?.credits === "number" ? payload.info.credits : null
+      hitsToday:
+        typeof payload.info?.hitsToday === "number"
+          ? payload.info.hitsToday
+          : null,
+      hitsLimit:
+        typeof payload.info?.hitsLimit === "number"
+          ? payload.info.hitsLimit
+          : null,
+      credits:
+        typeof payload.info?.credits === "number" ? payload.info.credits : null,
     },
-    responseShape: summarizeProviderShape(payload.data, "data", 0, budget)
+    responseShape: summarizeProviderShape(payload.data, "data", 0, budget),
   };
 }
 
 export async function getLiveCricketSnapshot(): Promise<LiveCricketSnapshot> {
   if (!env.CRICKET_API_ENABLED) {
-    throw new AppError(503, "CRICKET_PROVIDER_DISABLED", "The external live cricket feed is disabled.");
+    throw new AppError(
+      503,
+      "CRICKET_PROVIDER_DISABLED",
+      "The external live cricket feed is disabled.",
+    );
   }
 
   if (cache && Date.now() - cache.fetchedAt < env.CRICKET_API_CACHE_TTL_MS) {
@@ -608,19 +840,23 @@ export async function getLiveCricketSnapshot(): Promise<LiveCricketSnapshot> {
   }
 
   if (!refreshPromise) {
-    refreshPromise = fetchProviderMatches().then((result) => {
-      cache = result;
-      return result;
-    }).finally(() => {
-      refreshPromise = undefined;
-    });
+    refreshPromise = fetchProviderMatches()
+      .then((result) => {
+        cache = result;
+        return result;
+      })
+      .finally(() => {
+        refreshPromise = undefined;
+      });
   }
 
   try {
     return toSnapshot(await refreshPromise, false);
   } catch (error) {
     if (cache) {
-      logger.warn("Returning the last cached cricket feed because the provider refresh failed");
+      logger.warn(
+        "Returning the last cached cricket feed because the provider refresh failed",
+      );
       return toSnapshot(cache, true);
     }
     throw error;

@@ -27,7 +27,7 @@ const publicUser = (user: {
   id: String(user._id),
   name: user.name,
   email: user.email,
-  role: user.role as UserRole
+  role: user.role as UserRole,
 });
 
 const createToken = (userId: string): string =>
@@ -35,7 +35,7 @@ const createToken = (userId: string): string =>
     algorithm: "HS256",
     expiresIn: 60 * 60,
     issuer: "krikbuzz-live",
-    audience: "krikbuzz-client"
+    audience: "krikbuzz-client",
   });
 
 export async function signup(input: {
@@ -52,12 +52,12 @@ export async function signup(input: {
       name: input.name.trim(),
       email,
       passwordHash,
-      role: "fan"
+      role: "fan",
     });
 
     return {
       token: createToken(String(user._id)),
-      user: publicUser(user)
+      user: publicUser(user),
     };
   } catch (error) {
     if (
@@ -66,7 +66,11 @@ export async function signup(input: {
       "code" in error &&
       error.code === 11000
     ) {
-      throw new AppError(409, "EMAIL_ALREADY_REGISTERED", "An account with this email already exists.");
+      throw new AppError(
+        409,
+        "EMAIL_ALREADY_REGISTERED",
+        "An account with this email already exists.",
+      );
     }
 
     throw error;
@@ -77,27 +81,35 @@ export async function login(input: {
   email: string;
   password: string;
 }): Promise<AuthResponse> {
-  const user = await UserModel.findOne({ email: input.email.trim().toLowerCase() }).select("+passwordHash");
+  const user = await UserModel.findOne({
+    email: input.email.trim().toLowerCase(),
+  }).select("+passwordHash");
 
   // Use the same response for an unknown email and a wrong password.
   if (!user || !(await bcrypt.compare(input.password, user.passwordHash))) {
-    throw new AppError(401, "INVALID_CREDENTIALS", "Email or password is incorrect.");
+    throw new AppError(
+      401,
+      "INVALID_CREDENTIALS",
+      "Email or password is incorrect.",
+    );
   }
 
   return {
     token: createToken(String(user._id)),
-    user: publicUser(user)
+    user: publicUser(user),
   };
 }
 
-export async function authenticateToken(token: string): Promise<AuthenticatedUser> {
+export async function authenticateToken(
+  token: string,
+): Promise<AuthenticatedUser> {
   let userId: string;
 
   try {
     const payload = jwt.verify(token, env.JWT_SECRET, {
       algorithms: ["HS256"],
       issuer: "krikbuzz-live",
-      audience: "krikbuzz-client"
+      audience: "krikbuzz-client",
     });
 
     if (typeof payload === "string" || typeof payload.sub !== "string") {
@@ -106,13 +118,21 @@ export async function authenticateToken(token: string): Promise<AuthenticatedUse
 
     userId = payload.sub;
   } catch {
-    throw new AppError(401, "INVALID_TOKEN", "Your session is invalid or has expired.");
+    throw new AppError(
+      401,
+      "INVALID_TOKEN",
+      "Your session is invalid or has expired.",
+    );
   }
 
   // Read the current role from the database so role changes take effect immediately.
   const user = await UserModel.findById(userId).select("_id name email role");
   if (!user) {
-    throw new AppError(401, "INVALID_TOKEN", "Your session is no longer valid.");
+    throw new AppError(
+      401,
+      "INVALID_TOKEN",
+      "Your session is no longer valid.",
+    );
   }
 
   return publicUser(user);
@@ -141,6 +161,6 @@ export async function bootstrapAdmin(): Promise<void> {
     name: "KrikBuzz Administrator",
     email,
     passwordHash,
-    role: "admin"
+    role: "admin",
   });
 }

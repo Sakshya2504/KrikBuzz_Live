@@ -16,7 +16,7 @@ describe("fan chat sliding window", () => {
 
     await assert.rejects(
       () => consumeChatAllowance(user, match, start + 900),
-      (error: unknown) => error instanceof AppError && error.statusCode === 429
+      (error: unknown) => error instanceof AppError && error.statusCode === 429,
     );
   });
 
@@ -29,6 +29,8 @@ describe("fan chat sliding window", () => {
       await consumeChatAllowance(user, match, start + index * 100);
     }
 
-    await assert.doesNotReject(() => consumeChatAllowance(user, match, start + 10_001));
+    await assert.doesNotReject(() =>
+      consumeChatAllowance(user, match, start + 10_001),
+    );
   });
 });

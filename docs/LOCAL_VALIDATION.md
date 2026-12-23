@@ -32,20 +32,20 @@ The PATH adjustment is a workstation-specific workaround for a broken system Yar
 
 ## Results
 
-| Area | Result | Evidence / scope |
-| --- | --- | --- |
-| Dependency installation | Passed | `yarn install` completed successfully. |
-| Type checking | Passed | `yarn typecheck` exited successfully. |
-| API test suite | Passed | The API workspace test command completed successfully, as reported during the session. No test count was captured. |
-| Cricket scoring | Passed | Scoring tests covered legal deliveries, wides, no-balls, dismissals, over formatting and run rate. |
-| Authentication and role protection | Passed | Signup, login and authenticated `/api/auth/me` worked; missing Bearer token returned 401; public signup with a caller-supplied admin role was rejected with 400. |
-| Fan prediction | Passed | A prediction was accepted for a dynamically detected next unstarted over. |
-| Leaderboard | Passed | The leaderboard returned the test fan with 2 predictions, 6 points and 0 exact predictions at the captured check. |
-| Gemini chat moderation | Passed | With `GEMINI_MODEL=gemini-3.5-flash-lite`, a safe cricket chat message was approved, persisted and returned by the chat read endpoint. An earlier model request returned HTTP 429 on the Free tier; changing to the model above allowed the tested request to succeed. |
-| Persistence across API restart | Passed | The same persisted chat message ID remained after restarting only the API; leaderboard values remained 6 points and 2 predictions. MongoDB and Redis containers were left running. |
-| WebSocket after API restart | Passed | 5/5 clients connected for 10 seconds; 25 events received; 0 sequence gaps, 0 duplicates and 0 client errors. Reported event age: p50 3 ms, p95 4 ms, max 4 ms. |
-| Health and readiness | Passed | `GET /api/health` and `GET /api/ready` both returned `{"status":"ok"}`; `GET /api/matches` returned the live demo match. |
-| Browser smoke checks | Passed | The user reported that the homepage, scoreboard, automatic score progression, navigation and signup/login UI worked. |
+| Area                               | Result | Evidence / scope                                                                                                                                                                                                                                                       |
+| ---------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dependency installation            | Passed | `yarn install` completed successfully.                                                                                                                                                                                                                                 |
+| Type checking                      | Passed | `yarn typecheck` exited successfully.                                                                                                                                                                                                                                  |
+| API test suite                     | Passed | The API workspace test command completed successfully, as reported during the session. No test count was captured.                                                                                                                                                     |
+| Cricket scoring                    | Passed | Scoring tests covered legal deliveries, wides, no-balls, dismissals, over formatting and run rate.                                                                                                                                                                     |
+| Authentication and role protection | Passed | Signup, login and authenticated `/api/auth/me` worked; missing Bearer token returned 401; public signup with a caller-supplied admin role was rejected with 400.                                                                                                       |
+| Fan prediction                     | Passed | A prediction was accepted for a dynamically detected next unstarted over.                                                                                                                                                                                              |
+| Leaderboard                        | Passed | The leaderboard returned the test fan with 2 predictions, 6 points and 0 exact predictions at the captured check.                                                                                                                                                      |
+| Gemini chat moderation             | Passed | With `GEMINI_MODEL=gemini-3.5-flash-lite`, a safe cricket chat message was approved, persisted and returned by the chat read endpoint. An earlier model request returned HTTP 429 on the Free tier; changing to the model above allowed the tested request to succeed. |
+| Persistence across API restart     | Passed | The same persisted chat message ID remained after restarting only the API; leaderboard values remained 6 points and 2 predictions. MongoDB and Redis containers were left running.                                                                                     |
+| WebSocket after API restart        | Passed | 5/5 clients connected for 10 seconds; 25 events received; 0 sequence gaps, 0 duplicates and 0 client errors. Reported event age: p50 3 ms, p95 4 ms, max 4 ms.                                                                                                         |
+| Health and readiness               | Passed | `GET /api/health` and `GET /api/ready` both returned `{"status":"ok"}`; `GET /api/matches` returned the live demo match.                                                                                                                                               |
+| Browser smoke checks               | Passed | The user reported that the homepage, scoreboard, automatic score progression, navigation and signup/login UI worked.                                                                                                                                                   |
 
 ### WebSocket measurement interpretation
 
@@ -67,7 +67,6 @@ The following were not established by this local verification:
 - Independent end-to-end evaluation of AI commentary and Ask the Match.
 
 Run the build, formatting check and a larger controlled load test before release. Repeat the relevant tests after any source, dependency, infrastructure or environment change.
-
 
 ## Verification boundary after the final feature merges
 

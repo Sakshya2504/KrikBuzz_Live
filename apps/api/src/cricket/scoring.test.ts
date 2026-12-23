@@ -11,7 +11,7 @@ const delivery = (overrides: Partial<DeliveryInput> = {}): DeliveryInput => ({
   batterRuns: 0,
   extras: { byes: 0, legByes: 0, wides: 0, noBalls: 0, penalty: 0 },
   wicket: null,
-  ...overrides
+  ...overrides,
 });
 
 describe("cricket scoring rules", () => {
@@ -22,26 +22,32 @@ describe("cricket scoring rules", () => {
   });
 
   it("does not count wides toward the six legal balls", () => {
-    const result = calculateDelivery(delivery({
-      extras: { byes: 0, legByes: 0, wides: 1, noBalls: 0, penalty: 0 }
-    }));
+    const result = calculateDelivery(
+      delivery({
+        extras: { byes: 0, legByes: 0, wides: 1, noBalls: 0, penalty: 0 },
+      }),
+    );
     assert.equal(result.extraRuns, 1);
     assert.equal(result.isLegalDelivery, false);
   });
 
   it("adds batter runs and the no-ball penalty to the team total", () => {
-    const result = calculateDelivery(delivery({
-      batterRuns: 2,
-      extras: { byes: 0, legByes: 0, wides: 0, noBalls: 1, penalty: 0 }
-    }));
+    const result = calculateDelivery(
+      delivery({
+        batterRuns: 2,
+        extras: { byes: 0, legByes: 0, wides: 0, noBalls: 1, penalty: 0 },
+      }),
+    );
     assert.equal(result.totalRuns, 3);
     assert.equal(result.isLegalDelivery, false);
   });
 
   it("does not count retired hurt as a wicket", () => {
-    const result = calculateDelivery(delivery({
-      wicket: { kind: "retired_hurt", playerOut: "Batter" }
-    }));
+    const result = calculateDelivery(
+      delivery({
+        wicket: { kind: "retired_hurt", playerOut: "Batter" },
+      }),
+    );
     assert.equal(result.countsAsWicket, false);
   });
 
@@ -65,7 +71,7 @@ describe("cricket scoring rules", () => {
       bowler: "Bowler",
       batterRuns: 0,
       extras: { wides: 1 },
-      wicket: { kind: "stumped", playerOut: "Batter" }
+      wicket: { kind: "stumped", playerOut: "Batter" },
     });
     assert.equal(result.success, true);
   });
@@ -78,7 +84,7 @@ describe("cricket scoring rules", () => {
       bowler: "Bowler",
       batterRuns: 1,
       extras: { wides: 1, byes: 1 },
-      wicket: null
+      wicket: null,
     });
     assert.equal(result.success, false);
   });
@@ -91,7 +97,7 @@ describe("cricket scoring rules", () => {
       bowler: "Bowler",
       batterRuns: 6,
       extras: { byes: 20, penalty: 1 },
-      wicket: null
+      wicket: null,
     });
     assert.equal(result.success, false);
   });

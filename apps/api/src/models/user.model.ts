@@ -7,7 +7,7 @@ const userSchema = new Schema(
       required: true,
       trim: true,
       minlength: 2,
-      maxlength: 60
+      maxlength: 60,
     },
     email: {
       type: String,
@@ -15,24 +15,24 @@ const userSchema = new Schema(
       unique: true,
       lowercase: true,
       trim: true,
-      maxlength: 254
+      maxlength: 254,
     },
     passwordHash: {
       type: String,
       required: true,
-      select: false
+      select: false,
     },
     role: {
       type: String,
       enum: ["fan", "admin"],
       default: "fan",
-      required: true
-    }
+      required: true,
+    },
   },
   {
     timestamps: true,
-    versionKey: false
-  }
+    versionKey: false,
+  },
 );
 
 // Do not allow public signup input to choose a role. Only the server can assign admin.

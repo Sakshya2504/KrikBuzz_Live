@@ -19,6 +19,7 @@ yarn dev
 \`\`\`
 
 The Compose stack starts:
+
 - MongoDB 8 as a single-node replica set, published only to \`127.0.0.1:27018\` (container port \`27018\`).
 - Redis, published only to \`127.0.0.1:6380\` (container port \`6379\`), with a 128 MB memory cap and \`noeviction\` policy.
 
@@ -98,12 +99,12 @@ Redis pub/sub is transient. It is not a durable queue. Ball events are replayed 
 
 ## Rate-limit policy
 
-| Scope | Limit | Identity |
-| --- | --- | --- |
-| General API | 240 requests per 60 seconds | Request IP |
-| Signup/login | 20 attempts per 15 minutes | Request IP |
-| Ask the Match | 8 requests per 60 seconds | Authenticated fan id |
-| Chat | 5 messages per 10 seconds | Fan id and match id |
+| Scope         | Limit                       | Identity             |
+| ------------- | --------------------------- | -------------------- |
+| General API   | 240 requests per 60 seconds | Request IP           |
+| Signup/login  | 20 attempts per 15 minutes  | Request IP           |
+| Ask the Match | 8 requests per 60 seconds   | Authenticated fan id |
+| Chat          | 5 messages per 10 seconds   | Fan id and match id  |
 
 Fixed-window counters use atomic Redis increments and expiry. Chat uses an atomic sorted-set sliding window. In production, rate-limited requests fail closed when Redis is not ready or a Redis operation fails. Do not bypass this behavior to restore traffic.
 
@@ -116,12 +117,14 @@ yarn workspace @krikbuzz/api load:ws
 \`\`\`
 
 Defaults:
+
 - 50 concurrent WebSocket clients.
 - 30-second measurement window.
 - 12-second connection deadline.
 - 1,000 ms p95 event-age threshold.
 
 Optional environment overrides:
+
 - \`LOAD_API_URL\`
 - \`LOAD_CLIENTS\` (1 to 500)
 - \`LOAD_DURATION_MS\` (5,000 to 600,000)

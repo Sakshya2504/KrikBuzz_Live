@@ -12,8 +12,8 @@ function createRedisClient(): RedisClient {
     url: env.REDIS_URL,
     socket: {
       connectTimeout: 5_000,
-      reconnectStrategy: (retries) => Math.min(retries * 250, 5_000)
-    }
+      reconnectStrategy: (retries) => Math.min(retries * 250, 5_000),
+    },
   });
 
   client.on("error", (error: Error) => {
@@ -40,7 +40,10 @@ export async function connectRedis(): Promise<void> {
   subscriberClient = commandClient.duplicate();
 
   subscriberClient.on("error", (error: Error) => {
-    logger.error({ message: error.message }, "Redis subscriber connection error");
+    logger.error(
+      { message: error.message },
+      "Redis subscriber connection error",
+    );
   });
 
   try {
@@ -68,7 +71,7 @@ export function isRedisReady(): boolean {
 
 export async function disconnectRedis(): Promise<void> {
   const clients = [subscriberClient, commandClient].filter(
-    (client): client is RedisClient => Boolean(client)
+    (client): client is RedisClient => Boolean(client),
   );
 
   subscriberClient = undefined;
@@ -81,7 +84,7 @@ export async function disconnectRedis(): Promise<void> {
       } else {
         client.destroy();
       }
-    })
+    }),
   );
 
   if (clients.length > 0) {

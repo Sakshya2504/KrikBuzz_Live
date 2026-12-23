@@ -10,8 +10,8 @@ export const logger = pino({
       "req.headers.cookie",
       "password",
       "token",
-      "apiKey"
+      "apiKey",
     ],
-    censor: "[REDACTED]"
-  }
+    censor: "[REDACTED]",
+  },
 });

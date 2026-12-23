@@ -16,7 +16,7 @@ export async function connectDatabase(): Promise<void> {
     serverSelectionTimeoutMS: 12_000,
     maxPoolSize: 50,
     minPoolSize: env.isProduction ? 5 : 1,
-    autoIndex: false
+    autoIndex: false,
   });
 
   // Explicit index creation makes uniqueness and realtime query plans predictable.
@@ -27,7 +27,7 @@ export async function connectDatabase(): Promise<void> {
     BallModel.createIndexes(),
     PredictionModel.createIndexes(),
     ChatMessageModel.createIndexes(),
-    SimulatorLeaseModel.createIndexes()
+    SimulatorLeaseModel.createIndexes(),
   ]);
 
   logger.info("MongoDB connection and required indexes are ready");

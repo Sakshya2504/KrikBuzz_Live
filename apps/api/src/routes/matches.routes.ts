@@ -12,24 +12,33 @@ import { matchIdSchema, runsBucketSchema } from "@krikbuzz/contracts";
 import { consumeChatAllowance } from "../services/chat-rate-limit.service.js";
 import { moderateChatText } from "../services/chat-moderation.service.js";
 import { askMatchQuestion } from "../services/gemini-match-intelligence.service.js";
-import { getLeaderboard, placePrediction } from "../services/prediction.service.js";
+import {
+  getLeaderboard,
+  placePrediction,
+} from "../services/prediction.service.js";
 import { simulateOneDelivery } from "../services/demo-simulator.service.js";
 import { publishChatMessage } from "../realtime/hub.js";
 
 export const matchesRouter = Router();
 
 const sinceSchema = z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
-const predictionBodySchema = z.object({
-  innings: z.number().int().min(1).max(4),
-  over: z.number().int().min(1).max(450),
-  bucket: runsBucketSchema
-}).strict();
-const chatBodySchema = z.object({
-  text: z.string().trim().min(1).max(400)
-}).strict();
-const askBodySchema = z.object({
-  question: z.string().trim().min(8).max(500)
-}).strict();
+const predictionBodySchema = z
+  .object({
+    innings: z.number().int().min(1).max(4),
+    over: z.number().int().min(1).max(450),
+    bucket: runsBucketSchema,
+  })
+  .strict();
+const chatBodySchema = z
+  .object({
+    text: z.string().trim().min(1).max(400),
+  })
+  .strict();
+const askBodySchema = z
+  .object({
+    question: z.string().trim().min(8).max(500),
+  })
+  .strict();
 
 const askRateLimiter = createDistributedRateLimit({
   scope: "ask",
@@ -37,12 +46,14 @@ const askRateLimiter = createDistributedRateLimit({
   limit: 8,
   code: "ASK_RATE_LIMITED",
   message: "You have reached the match question limit. Try again in a minute.",
-  identity: (request) => request.authUser?.id ?? request.ip ?? "unknown"
+  identity: (request) => request.authUser?.id ?? request.ip ?? "unknown",
 });
 
 matchesRouter.get("/", async (_request, response) => {
   const matches = await MatchModel.find()
-    .select("_id title format status source providerMatchId providerUpdatedAt providerFantasyEnabled providerSnapshotSeq hasBallByBall teams innings battingTeamIndex cycle score latestSeq startedOverIndex startedAt updatedAt")
+    .select(
+      "_id title format status source providerMatchId providerUpdatedAt providerFantasyEnabled providerSnapshotSeq hasBallByBall teams innings battingTeamIndex cycle score latestSeq startedOverIndex startedAt updatedAt",
+    )
     .sort({ updatedAt: -1 })
     .lean();
 
@@ -56,8 +67,12 @@ matchesRouter.get("/", async (_request, response) => {
       providerMatchId: match.providerMatchId ?? null,
       providerUpdatedAt: match.providerUpdatedAt?.toISOString() ?? null,
       providerFantasyEnabled: match.providerFantasyEnabled ?? false,
-      providerSnapshotSeq: match.source === "cricketdata" ? (match.providerSnapshotSeq ?? 0) : null,
-      hasBallByBall: match.source === "cricketdata" ? match.hasBallByBall : true,
+      providerSnapshotSeq:
+        match.source === "cricketdata"
+          ? (match.providerSnapshotSeq ?? 0)
+          : null,
+      hasBallByBall:
+        match.source === "cricketdata" ? match.hasBallByBall : true,
       predictionsEnabled: match.source !== "cricketdata" || match.hasBallByBall,
       teams: match.teams,
       innings: match.innings,
@@ -65,22 +80,25 @@ matchesRouter.get("/", async (_request, response) => {
       cycle: match.cycle,
       score: {
         ...match.score,
-        overs: formatOvers(match.score.legalBalls)
+        overs: formatOvers(match.score.legalBalls),
       },
       predictionOver: Math.floor(match.score.legalBalls / 6) + 1,
       predictionOpen: (() => {
-        const maximumOvers = match.format === "T20" ? 20 : match.format === "ODI" ? 50 : 450;
+        const maximumOvers =
+          match.format === "T20" ? 20 : match.format === "ODI" ? 50 : 450;
         const nextOver = Math.floor(match.score.legalBalls / 6) + 1;
-        return (match.source !== "cricketdata" || match.hasBallByBall) &&
+        return (
+          (match.source !== "cricketdata" || match.hasBallByBall) &&
           match.status === "live" &&
           match.score.wickets < 10 &&
           match.score.legalBalls < maximumOvers * 6 &&
           match.startedOverIndex < nextOver - 1 &&
-          nextOver <= maximumOvers;
+          nextOver <= maximumOvers
+        );
       })(),
       latestSeq: match.latestSeq,
-      startedAt: match.startedAt
-    }))
+      startedAt: match.startedAt,
+    })),
   });
 });
 
@@ -89,27 +107,42 @@ matchesRouter.get("/:id/balls", async (request, response, next) => {
   const since = sinceSchema.safeParse(request.query.since ?? "0");
 
   if (!matchId.success || !since.success) {
-    next(new AppError(400, "VALIDATION_ERROR", "The match id or sequence cursor is invalid."));
+    next(
+      new AppError(
+        400,
+        "VALIDATION_ERROR",
+        "The match id or sequence cursor is invalid.",
+      ),
+    );
     return;
   }
 
-  const match = await MatchModel.findById(matchId.data).select("source hasBallByBall").lean();
+  const match = await MatchModel.findById(matchId.data)
+    .select("source hasBallByBall")
+    .lean();
   if (!match) {
-    next(new AppError(404, "MATCH_NOT_FOUND", "The requested match was not found."));
+    next(
+      new AppError(
+        404,
+        "MATCH_NOT_FOUND",
+        "The requested match was not found.",
+      ),
+    );
     return;
   }
 
   // This exclusive cursor returns every stored delivery after the client's last sequence.
   const balls = await BallModel.find({
     matchId: matchId.data,
-    seq: { $gt: since.data }
+    seq: { $gt: since.data },
   })
     .sort({ seq: 1 })
     .lean();
 
   response.status(200).json({
     source: match.source ?? "demo",
-    ballByBallAvailable: match.source === "cricketdata" ? match.hasBallByBall : true,
+    ballByBallAvailable:
+      match.source === "cricketdata" ? match.hasBallByBall : true,
     balls: balls.map((ball) => ({
       type: "ball",
       matchId: ball.matchId,
@@ -127,32 +160,43 @@ matchesRouter.get("/:id/balls", async (request, response, next) => {
       totalRuns: ball.totalRuns,
       isLegalDelivery: ball.isLegalDelivery,
       wicket: ball.wicket,
-      occurredAt: ball.occurredAt.toISOString()
-    }))
+      occurredAt: ball.occurredAt.toISOString(),
+    })),
   });
 });
 
-matchesRouter.post("/:id/predictions", requireAuth, requireRole("fan"), async (request, response, next) => {
-  const matchId = matchIdSchema.safeParse(request.params.id);
-  const body = predictionBodySchema.safeParse(request.body);
+matchesRouter.post(
+  "/:id/predictions",
+  requireAuth,
+  requireRole("fan"),
+  async (request, response, next) => {
+    const matchId = matchIdSchema.safeParse(request.params.id);
+    const body = predictionBodySchema.safeParse(request.body);
 
-  if (!matchId.success || !body.success) {
-    next(new AppError(400, "VALIDATION_ERROR", "The prediction request is invalid."));
-    return;
-  }
+    if (!matchId.success || !body.success) {
+      next(
+        new AppError(
+          400,
+          "VALIDATION_ERROR",
+          "The prediction request is invalid.",
+        ),
+      );
+      return;
+    }
 
-  try {
-    const prediction = await placePrediction(
-      matchId.data,
-      { id: request.authUser!.id, name: request.authUser!.name },
-      body.data
-    );
+    try {
+      const prediction = await placePrediction(
+        matchId.data,
+        { id: request.authUser!.id, name: request.authUser!.name },
+        body.data,
+      );
 
-    response.status(201).json({ prediction });
-  } catch (error) {
-    next(error);
-  }
-});
+      response.status(201).json({ prediction });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
 
 matchesRouter.get("/:id/leaderboard", async (request, response, next) => {
   const matchId = matchIdSchema.safeParse(request.params.id);
@@ -163,12 +207,18 @@ matchesRouter.get("/:id/leaderboard", async (request, response, next) => {
 
   const exists = await MatchModel.exists({ _id: matchId.data });
   if (!exists) {
-    next(new AppError(404, "MATCH_NOT_FOUND", "The requested match was not found."));
+    next(
+      new AppError(
+        404,
+        "MATCH_NOT_FOUND",
+        "The requested match was not found.",
+      ),
+    );
     return;
   }
 
   response.status(200).json({
-    leaderboard: await getLeaderboard(matchId.data)
+    leaderboard: await getLeaderboard(matchId.data),
   });
 });
 
@@ -181,7 +231,13 @@ matchesRouter.get("/:id/chat", async (request, response, next) => {
 
   const exists = await MatchModel.exists({ _id: matchId.data });
   if (!exists) {
-    next(new AppError(404, "MATCH_NOT_FOUND", "The requested match was not found."));
+    next(
+      new AppError(
+        404,
+        "MATCH_NOT_FOUND",
+        "The requested match was not found.",
+      ),
+    );
     return;
   }
 
@@ -197,8 +253,8 @@ matchesRouter.get("/:id/chat", async (request, response, next) => {
       userId: String(message.userId),
       userName: message.userName,
       text: message.text,
-      createdAt: message.createdAt.toISOString()
-    }))
+      createdAt: message.createdAt.toISOString(),
+    })),
   });
 });
 
@@ -211,13 +267,19 @@ matchesRouter.get("/:id/commentary", async (request, response, next) => {
 
   const exists = await MatchModel.exists({ _id: matchId.data });
   if (!exists) {
-    next(new AppError(404, "MATCH_NOT_FOUND", "The requested match was not found."));
+    next(
+      new AppError(
+        404,
+        "MATCH_NOT_FOUND",
+        "The requested match was not found.",
+      ),
+    );
     return;
   }
 
   const entries = await MatchInsightModel.find({
     matchId: matchId.data,
-    kind: "commentary"
+    kind: "commentary",
   })
     .sort({ generatedAt: -1 })
     .limit(20)
@@ -229,85 +291,112 @@ matchesRouter.get("/:id/commentary", async (request, response, next) => {
       matchId: entry.matchId,
       text: entry.content,
       sourceKind: entry.sourceKind ?? "delivery",
-      sourceSeq: entry.sourceKind === "snapshot" ? entry.sourceSeq - 1_000_000_000 : entry.sourceSeq,
+      sourceSeq:
+        entry.sourceKind === "snapshot"
+          ? entry.sourceSeq - 1_000_000_000
+          : entry.sourceSeq,
       innings: entry.innings,
-      createdAt: entry.generatedAt.toISOString()
-    }))
+      createdAt: entry.generatedAt.toISOString(),
+    })),
   });
 });
 
-matchesRouter.post("/:id/ask", requireAuth, requireRole("fan"), askRateLimiter, async (request, response, next) => {
-  const matchId = matchIdSchema.safeParse(request.params.id);
-  const body = askBodySchema.safeParse(request.body);
+matchesRouter.post(
+  "/:id/ask",
+  requireAuth,
+  requireRole("fan"),
+  askRateLimiter,
+  async (request, response, next) => {
+    const matchId = matchIdSchema.safeParse(request.params.id);
+    const body = askBodySchema.safeParse(request.body);
 
-  if (!matchId.success || !body.success) {
-    next(new AppError(400, "VALIDATION_ERROR", "The match question is invalid."));
-    return;
-  }
-
-  try {
-    const result = await askMatchQuestion(matchId.data, body.data.question);
-    response.status(200).json(result);
-  } catch (error) {
-    next(error);
-  }
-});
-
-matchesRouter.post("/:id/chat", requireAuth, requireRole("fan"), async (request, response, next) => {
-  const matchId = matchIdSchema.safeParse(request.params.id);
-  const body = chatBodySchema.safeParse(request.body);
-
-  if (!matchId.success || !body.success) {
-    next(new AppError(400, "VALIDATION_ERROR", "The chat message is invalid."));
-    return;
-  }
-
-  try {
-    const matchExists = await MatchModel.exists({ _id: matchId.data });
-    if (!matchExists) {
-      throw new AppError(404, "MATCH_NOT_FOUND", "The requested match was not found.");
+    if (!matchId.success || !body.success) {
+      next(
+        new AppError(400, "VALIDATION_ERROR", "The match question is invalid."),
+      );
+      return;
     }
 
-    const user = request.authUser!;
-    await consumeChatAllowance(user.id, matchId.data);
-    await moderateChatText(body.data.text);
+    try {
+      const result = await askMatchQuestion(matchId.data, body.data.question);
+      response.status(200).json(result);
+    } catch (error) {
+      next(error);
+    }
+  },
+);
 
-    const message = await ChatMessageModel.create({
-      matchId: matchId.data,
-      userId: user.id,
-      userName: user.name,
-      text: body.data.text,
-      moderationProvider: "gemini",
-      moderationCheckedAt: new Date()
-    });
+matchesRouter.post(
+  "/:id/chat",
+  requireAuth,
+  requireRole("fan"),
+  async (request, response, next) => {
+    const matchId = matchIdSchema.safeParse(request.params.id);
+    const body = chatBodySchema.safeParse(request.body);
 
-    const publicMessage = {
-      id: String(message._id),
-      matchId: message.matchId,
-      userId: user.id,
-      userName: user.name,
-      text: message.text,
-      createdAt: message.createdAt.toISOString()
-    };
+    if (!matchId.success || !body.success) {
+      next(
+        new AppError(400, "VALIDATION_ERROR", "The chat message is invalid."),
+      );
+      return;
+    }
 
-    publishChatMessage(publicMessage);
-    response.status(201).json({ message: publicMessage });
-  } catch (error) {
-    next(error);
-  }
-});
+    try {
+      const matchExists = await MatchModel.exists({ _id: matchId.data });
+      if (!matchExists) {
+        throw new AppError(
+          404,
+          "MATCH_NOT_FOUND",
+          "The requested match was not found.",
+        );
+      }
 
-matchesRouter.post("/:id/simulate", requireAuth, requireRole("admin"), async (request, response, next) => {
-  const matchId = matchIdSchema.safeParse(request.params.id);
-  if (!matchId.success) {
-    next(new AppError(400, "VALIDATION_ERROR", "The match id is invalid."));
-    return;
-  }
+      const user = request.authUser!;
+      await consumeChatAllowance(user.id, matchId.data);
+      await moderateChatText(body.data.text);
 
-  try {
-    const ball = await simulateOneDelivery(matchId.data);
-    response.status(201).json({ ball });
-  } catch (error) {
-    next(error);
-  }
-});
+      const message = await ChatMessageModel.create({
+        matchId: matchId.data,
+        userId: user.id,
+        userName: user.name,
+        text: body.data.text,
+        moderationProvider: "gemini",
+        moderationCheckedAt: new Date(),
+      });
+
+      const publicMessage = {
+        id: String(message._id),
+        matchId: message.matchId,
+        userId: user.id,
+        userName: user.name,
+        text: message.text,
+        createdAt: message.createdAt.toISOString(),
+      };
+
+      publishChatMessage(publicMessage);
+      response.status(201).json({ message: publicMessage });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+matchesRouter.post(
+  "/:id/simulate",
+  requireAuth,
+  requireRole("admin"),
+  async (request, response, next) => {
+    const matchId = matchIdSchema.safeParse(request.params.id);
+    if (!matchId.success) {
+      next(new AppError(400, "VALIDATION_ERROR", "The match id is invalid."));
+      return;
+    }
+
+    try {
+      const ball = await simulateOneDelivery(matchId.data);
+      response.status(201).json({ ball });
+    } catch (error) {
+      next(error);
+    }
+  },
+);

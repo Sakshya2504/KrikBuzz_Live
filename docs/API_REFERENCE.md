@@ -6,10 +6,10 @@ Unless noted otherwise, responses are JSON. Validation failures use the centrali
 
 \`\`\`json
 {
-  "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "The request body is invalid."
-  }
+"error": {
+"code": "VALIDATION_ERROR",
+"message": "The request body is invalid."
+}
 }
 \`\`\`
 
@@ -39,9 +39,9 @@ Creates a fan account. The strict request schema accepts only the following fiel
 
 \`\`\`json
 {
-  "email": "fan@example.com",
-  "password": "a-long-enough-password",
-  "name": "Cricket Fan"
+"email": "fan@example.com",
+"password": "a-long-enough-password",
+"name": "Cricket Fan"
 }
 \`\`\`
 
@@ -53,8 +53,8 @@ Request:
 
 \`\`\`json
 {
-  "email": "fan@example.com",
-  "password": "a-long-enough-password"
+"email": "fan@example.com",
+"password": "a-long-enough-password"
 }
 \`\`\`
 
@@ -80,33 +80,33 @@ Returns:
 
 \`\`\`json
 {
-  "balls": [
-    {
-      "type": "ball",
-      "matchId": "demo",
-      "cycle": 0,
-      "seq": 12,
-      "innings": 1,
-      "overIndex": 1,
-      "legalBallNumber": 3,
-      "batter": "Aarav Sharma",
-      "nonStriker": "Kabir Singh",
-      "bowler": "Arjun Mehta",
-      "batterRuns": 4,
-      "extras": {
-        "byes": 0,
-        "legByes": 0,
-        "wides": 0,
-        "noBalls": 0,
-        "penalty": 0
-      },
-      "extraRuns": 0,
-      "totalRuns": 4,
-      "isLegalDelivery": true,
-      "wicket": null,
-      "occurredAt": "2026-01-01T00:00:00.000Z"
-    }
-  ]
+"balls": [
+{
+"type": "ball",
+"matchId": "demo",
+"cycle": 0,
+"seq": 12,
+"innings": 1,
+"overIndex": 1,
+"legalBallNumber": 3,
+"batter": "Aarav Sharma",
+"nonStriker": "Kabir Singh",
+"bowler": "Arjun Mehta",
+"batterRuns": 4,
+"extras": {
+"byes": 0,
+"legByes": 0,
+"wides": 0,
+"noBalls": 0,
+"penalty": 0
+},
+"extraRuns": 0,
+"totalRuns": 4,
+"isLegalDelivery": true,
+"wicket": null,
+"occurredAt": "2026-01-01T00:00:00.000Z"
+}
+]
 }
 \`\`\`
 
@@ -141,9 +141,9 @@ Requires an authenticated fan. Request:
 
 \`\`\`json
 {
-  "innings": 1,
-  "over": 2,
-  "bucket": "6-10"
+"innings": 1,
+"over": 2,
+"bucket": "6-10"
 }
 \`\`\`
 
@@ -219,11 +219,11 @@ Redis pub/sub forwards new events between API processes but is not durable. Ball
 
 When Redis is configured, the following limits are shared across API processes:
 
-| Scope | Limit | Identity |
-| --- | --- | --- |
-| General API | 240 per 60 seconds | Request IP |
-| Signup and login | 20 per 15 minutes | Request IP |
-| Ask the Match | 8 per 60 seconds | Authenticated fan id |
-| Chat | 5 per 10 seconds | Fan id and match id |
+| Scope            | Limit              | Identity             |
+| ---------------- | ------------------ | -------------------- |
+| General API      | 240 per 60 seconds | Request IP           |
+| Signup and login | 20 per 15 minutes  | Request IP           |
+| Ask the Match    | 8 per 60 seconds   | Authenticated fan id |
+| Chat             | 5 per 10 seconds   | Fan id and match id  |
 
 Redis unavailability causes rate-limited writes to fail with a service-unavailable response in production. Development without Redis uses process-local counters and is not suitable for horizontally scaled deployments.

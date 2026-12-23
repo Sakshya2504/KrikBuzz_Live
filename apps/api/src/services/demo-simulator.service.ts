@@ -1,7 +1,11 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { AppError } from "../lib/app-error.js";
 import { logger } from "../lib/logger.js";
-import { deliveryInputSchema, type BallEvent, type DeliveryInput } from "@krikbuzz/contracts";
+import {
+  deliveryInputSchema,
+  type BallEvent,
+  type DeliveryInput,
+} from "@krikbuzz/contracts";
 import { MatchModel } from "../models/match.model.js";
 import { SimulatorLeaseModel } from "../models/simulator-lease.model.js";
 import { publishBall } from "../realtime/hub.js";
@@ -18,15 +22,10 @@ const batters = [
   "Dev Malhotra",
   "Kabir Singh",
   "Ishaan Verma",
-  "Reyansh Patel"
+  "Reyansh Patel",
 ];
 
-const bowlers = [
-  "Arjun Mehta",
-  "Vihaan Rao",
-  "Aditya Nair",
-  "Krish Iyer"
-];
+const bowlers = ["Arjun Mehta", "Vihaan Rao", "Aditya Nair", "Krish Iyer"];
 
 const leaseOwner = randomUUID();
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -35,7 +34,8 @@ let ownsLease = false;
 let isRunning = false;
 let activeStep: Promise<BallEvent | null> | undefined;
 
-const choose = <T>(items: readonly T[]): T => items[randomInt(items.length)] as T;
+const choose = <T>(items: readonly T[]): T =>
+  items[randomInt(items.length)] as T;
 
 function makeDelivery(innings: number): DeliveryInput {
   const roll = randomInt(100);
@@ -43,42 +43,84 @@ function makeDelivery(innings: number): DeliveryInput {
   const nonStriker = choose(batters.filter((name) => name !== batter));
   const bowler = choose(bowlers);
 
-  const candidate: DeliveryInput = roll < 6
-    ? {
-        innings, batter, nonStriker, bowler, batterRuns: 0,
-        extras: { byes: 0, legByes: 0, wides: 1, noBalls: 0, penalty: 0 },
-        wicket: null
-      }
-    : roll < 10
+  const candidate: DeliveryInput =
+    roll < 6
       ? {
-          innings, batter, nonStriker, bowler, batterRuns: choose([0, 1, 2, 4]),
-          extras: { byes: 0, legByes: 0, wides: 0, noBalls: 1, penalty: 0 },
-          wicket: null
+          innings,
+          batter,
+          nonStriker,
+          bowler,
+          batterRuns: 0,
+          extras: { byes: 0, legByes: 0, wides: 1, noBalls: 0, penalty: 0 },
+          wicket: null,
         }
-      : roll < 13
+      : roll < 10
         ? {
-            innings, batter, nonStriker, bowler, batterRuns: 0,
-            extras: { byes: 1, legByes: 0, wides: 0, noBalls: 0, penalty: 0 },
-            wicket: null
+            innings,
+            batter,
+            nonStriker,
+            bowler,
+            batterRuns: choose([0, 1, 2, 4]),
+            extras: { byes: 0, legByes: 0, wides: 0, noBalls: 1, penalty: 0 },
+            wicket: null,
           }
-        : roll < 16
+        : roll < 13
           ? {
-              innings, batter, nonStriker, bowler, batterRuns: 0,
-              extras: { byes: 0, legByes: 1, wides: 0, noBalls: 0, penalty: 0 },
-              wicket: null
+              innings,
+              batter,
+              nonStriker,
+              bowler,
+              batterRuns: 0,
+              extras: { byes: 1, legByes: 0, wides: 0, noBalls: 0, penalty: 0 },
+              wicket: null,
             }
-          : roll < 22
+          : roll < 16
             ? {
-                innings, batter, nonStriker, bowler, batterRuns: 0,
-                extras: { byes: 0, legByes: 0, wides: 0, noBalls: 0, penalty: 0 },
-                wicket: { kind: "bowled", playerOut: batter }
+                innings,
+                batter,
+                nonStriker,
+                bowler,
+                batterRuns: 0,
+                extras: {
+                  byes: 0,
+                  legByes: 1,
+                  wides: 0,
+                  noBalls: 0,
+                  penalty: 0,
+                },
+                wicket: null,
               }
-            : {
-                innings, batter, nonStriker, bowler,
-                batterRuns: choose([0, 1, 1, 2, 2, 3, 4, 4, 6]),
-                extras: { byes: 0, legByes: 0, wides: 0, noBalls: 0, penalty: 0 },
-                wicket: null
-              };
+            : roll < 22
+              ? {
+                  innings,
+                  batter,
+                  nonStriker,
+                  bowler,
+                  batterRuns: 0,
+                  extras: {
+                    byes: 0,
+                    legByes: 0,
+                    wides: 0,
+                    noBalls: 0,
+                    penalty: 0,
+                  },
+                  wicket: { kind: "bowled", playerOut: batter },
+                }
+              : {
+                  innings,
+                  batter,
+                  nonStriker,
+                  bowler,
+                  batterRuns: choose([0, 1, 1, 2, 2, 3, 4, 4, 6]),
+                  extras: {
+                    byes: 0,
+                    legByes: 0,
+                    wides: 0,
+                    noBalls: 0,
+                    penalty: 0,
+                  },
+                  wicket: null,
+                };
 
   // Keep generated input under the same schema as a user-supplied delivery.
   return deliveryInputSchema.parse(candidate);
@@ -93,7 +135,7 @@ async function releaseLease(): Promise<void> {
 
   await SimulatorLeaseModel.deleteOne({
     _id: SIMULATOR_MATCH_ID,
-    ownerId: leaseOwner
+    ownerId: leaseOwner,
   });
 
   ownsLease = false;
@@ -106,27 +148,32 @@ async function acquireLease(): Promise<boolean> {
     const lease = await SimulatorLeaseModel.findOneAndUpdate(
       {
         _id: SIMULATOR_MATCH_ID,
-        $or: [
-          { leaseExpiresAt: { $lte: now } },
-          { ownerId: leaseOwner }
-        ]
+        $or: [{ leaseExpiresAt: { $lte: now } }, { ownerId: leaseOwner }],
       },
       {
         $set: {
           ownerId: leaseOwner,
-          leaseExpiresAt: new Date(now.getTime() + LEASE_DURATION_MS)
-        }
+          leaseExpiresAt: new Date(now.getTime() + LEASE_DURATION_MS),
+        },
       },
-      { new: true, upsert: true, setDefaultsOnInsert: false }
+      { new: true, upsert: true, setDefaultsOnInsert: false },
     );
 
     ownsLease = lease?.ownerId === leaseOwner;
   } catch (error) {
     // A duplicate key means another API replica currently owns the lease.
-    if (!(typeof error === "object" && error !== null && "code" in error && error.code === 11000)) {
+    if (!(
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === 11000
+    )) {
       logger.warn(
-        { message: error instanceof Error ? error.message : "Unknown lease error" },
-        "Demo simulator lease could not be renewed"
+        {
+          message:
+            error instanceof Error ? error.message : "Unknown lease error",
+        },
+        "Demo simulator lease could not be renewed",
       );
     }
     ownsLease = false;
@@ -140,14 +187,21 @@ async function startNextInningsWhenNeeded(): Promise<void> {
   const match = await MatchModel.findById(SIMULATOR_MATCH_ID);
   if (!match || match.status !== "live") return;
 
-  const inningsFinished = match.score.wickets >= 10 || match.score.legalBalls >= 120;
+  const inningsFinished =
+    match.score.wickets >= 10 || match.score.legalBalls >= 120;
   if (!inningsFinished) return;
 
   // This also covers a partial over that ends when the tenth wicket falls.
-  const finalOver = match.score.legalBalls === 0
-    ? 0
-    : Math.floor((match.score.legalBalls - 1) / 6);
-  await scorePredictionsForOver(match.id, match.cycle, match.innings, finalOver);
+  const finalOver =
+    match.score.legalBalls === 0
+      ? 0
+      : Math.floor((match.score.legalBalls - 1) / 6);
+  await scorePredictionsForOver(
+    match.id,
+    match.cycle,
+    match.innings,
+    finalOver,
+  );
 
   if (match.innings === 1) {
     match.innings = 2;
@@ -165,12 +219,13 @@ async function startNextInningsWhenNeeded(): Promise<void> {
 async function executeOneDelivery(): Promise<BallEvent | null> {
   await startNextInningsWhenNeeded();
 
-  const match = await MatchModel.findById(SIMULATOR_MATCH_ID).select("status innings");
+  const match =
+    await MatchModel.findById(SIMULATOR_MATCH_ID).select("status innings");
   if (!match || match.status !== "live") return null;
 
   const ball = await recordDelivery(
     SIMULATOR_MATCH_ID,
-    createSimulatedDelivery(match.innings)
+    createSimulatedDelivery(match.innings),
   );
 
   // Fan-out happens only after the MongoDB transaction has committed.
@@ -197,7 +252,10 @@ async function simulatorTick(): Promise<void> {
   if (!isRunning) return;
 
   try {
-    if (!ownsLease || Date.now() - lastLeaseRenewal >= LEASE_RENEW_INTERVAL_MS) {
+    if (
+      !ownsLease ||
+      Date.now() - lastLeaseRenewal >= LEASE_RENEW_INTERVAL_MS
+    ) {
       await acquireLease();
     }
 
@@ -210,8 +268,11 @@ async function simulatorTick(): Promise<void> {
     if (ownsLease) await runOneDelivery();
   } catch (error) {
     logger.error(
-      { message: error instanceof Error ? error.message : "Unknown simulator error" },
-      "Demo simulator tick failed"
+      {
+        message:
+          error instanceof Error ? error.message : "Unknown simulator error",
+      },
+      "Demo simulator tick failed",
     );
   } finally {
     if (isRunning) {
@@ -222,16 +283,28 @@ async function simulatorTick(): Promise<void> {
 
 export async function simulateOneDelivery(matchId: string): Promise<BallEvent> {
   if (matchId !== SIMULATOR_MATCH_ID) {
-    throw new AppError(404, "SIMULATOR_NOT_FOUND", "Only the demo match simulator is available.");
+    throw new AppError(
+      404,
+      "SIMULATOR_NOT_FOUND",
+      "Only the demo match simulator is available.",
+    );
   }
 
   if (!(await acquireLease())) {
-    throw new AppError(409, "SIMULATOR_BUSY", "Another API instance currently owns the demo simulator.");
+    throw new AppError(
+      409,
+      "SIMULATOR_BUSY",
+      "Another API instance currently owns the demo simulator.",
+    );
   }
 
   const ball = await runOneDelivery();
   if (!ball) {
-    throw new AppError(409, "SIMULATOR_BUSY", "The demo simulator is already processing a delivery.");
+    throw new AppError(
+      409,
+      "SIMULATOR_BUSY",
+      "The demo simulator is already processing a delivery.",
+    );
   }
 
   return ball;
@@ -242,7 +315,10 @@ export function startDemoSimulator(): void {
 
   isRunning = true;
   void simulatorTick();
-  logger.info({ matchId: SIMULATOR_MATCH_ID, intervalMs: DELIVERY_INTERVAL_MS }, "Demo simulator started");
+  logger.info(
+    { matchId: SIMULATOR_MATCH_ID, intervalMs: DELIVERY_INTERVAL_MS },
+    "Demo simulator started",
+  );
 }
 
 export async function stopDemoSimulator(): Promise<void> {
@@ -255,8 +331,13 @@ export async function stopDemoSimulator(): Promise<void> {
       await activeStep;
     } catch (error) {
       logger.warn(
-        { message: error instanceof Error ? error.message : "Unknown active delivery error" },
-        "Active demo delivery did not finish cleanly during shutdown"
+        {
+          message:
+            error instanceof Error
+              ? error.message
+              : "Unknown active delivery error",
+        },
+        "Active demo delivery did not finish cleanly during shutdown",
       );
     }
   }

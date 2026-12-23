@@ -29,6 +29,7 @@ Requests without an Origin header are accepted by the CORS middleware for non-br
 ## Rate limiting and Redis
 
 When Redis is configured:
+
 - General API requests are limited to 240 per 60 seconds per request IP.
 - Signup and login are limited to 20 attempts per 15 minutes per request IP.
 - Ask the Match is limited to eight requests per 60 seconds per authenticated fan.
@@ -83,6 +84,7 @@ Grounded prompts reduce unsupported output but do not guarantee that a model res
 ## Remaining operational work
 
 The repository does not provision production infrastructure. Before deployment, complete:
+
 - Production HTTPS and ingress configuration.
 - Managed MongoDB/Redis access controls, backup and restore validation.
 - Dependency and container scanning.
@@ -93,7 +95,6 @@ The repository does not provision production infrastructure. Before deployment, 
 - Incident response and disaster-recovery runbooks.
 
 No CI/CD workflow or automated security scanning workflow is configured in this repository.
-
 
 ## Local verification addendum - 2026-12-22
 

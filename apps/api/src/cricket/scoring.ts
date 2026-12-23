@@ -19,14 +19,16 @@ export function calculateDelivery(input: DeliveryInput): CalculatedDelivery {
     input.extras.noBalls +
     input.extras.penalty;
 
-  const isLegalDelivery = input.extras.wides === 0 && input.extras.noBalls === 0;
-  const countsAsWicket = input.wicket !== null && input.wicket.kind !== "retired_hurt";
+  const isLegalDelivery =
+    input.extras.wides === 0 && input.extras.noBalls === 0;
+  const countsAsWicket =
+    input.wicket !== null && input.wicket.kind !== "retired_hurt";
 
   return {
     extraRuns,
     totalRuns: input.batterRuns + extraRuns,
     isLegalDelivery,
-    countsAsWicket
+    countsAsWicket,
   };
 }
 

@@ -6,18 +6,18 @@ const extrasSchema = new Schema(
     legByes: { type: Number, min: 0, default: 0 },
     wides: { type: Number, min: 0, default: 0 },
     noBalls: { type: Number, min: 0, default: 0 },
-    penalty: { type: Number, min: 0, default: 0 }
+    penalty: { type: Number, min: 0, default: 0 },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const wicketSchema = new Schema(
   {
     kind: { type: String, required: true, trim: true, maxlength: 40 },
     playerOut: { type: String, required: true, trim: true, maxlength: 80 },
-    countsAsWicket: { type: Boolean, required: true, default: true }
+    countsAsWicket: { type: Boolean, required: true, default: true },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const ballSchema = new Schema(
@@ -38,16 +38,19 @@ const ballSchema = new Schema(
     totalRuns: { type: Number, required: true, min: 0, max: 26 },
     isLegalDelivery: { type: Boolean, required: true },
     wicket: { type: wicketSchema, default: null },
-    occurredAt: { type: Date, required: true, default: Date.now }
+    occurredAt: { type: Date, required: true, default: Date.now },
   },
-  { timestamps: true, versionKey: false }
+  { timestamps: true, versionKey: false },
 );
 
 // A unique key prevents duplicate sequence numbers for one match.
 ballSchema.index({ matchId: 1, seq: 1 }, { unique: true });
 ballSchema.index(
   { matchId: 1, providerEventKey: 1 },
-  { unique: true, partialFilterExpression: { providerEventKey: { $type: "string" } } }
+  {
+    unique: true,
+    partialFilterExpression: { providerEventKey: { $type: "string" } },
+  },
 );
 ballSchema.index({ matchId: 1, cycle: 1, innings: 1, overIndex: 1, seq: 1 });
 

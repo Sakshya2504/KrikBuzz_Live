@@ -27,7 +27,7 @@ describe("API foundation and request guards", () => {
       email: "fan@example.com",
       name: "Cricket Fan",
       password: "a-long-enough-password",
-      role: "admin"
+      role: "admin",
     });
 
     assert.equal(response.status, 400);
@@ -48,7 +48,7 @@ describe("API foundation and request guards", () => {
 
   it("requires authentication before accepting Ask the Match questions", async () => {
     const response = await request(app).post("/api/matches/demo/ask").send({
-      question: "What happened in the last over?"
+      question: "What happened in the last over?",
     });
     assert.equal(response.status, 401);
     assert.equal(response.body.error.code, "AUTHENTICATION_REQUIRED");

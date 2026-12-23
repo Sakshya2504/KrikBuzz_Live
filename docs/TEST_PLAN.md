@@ -169,19 +169,19 @@ Do not enable paid Fantasy endpoints for this test unless the account plan, endp
 
 ## 10. Captured execution summary
 
-| Check | Recorded status |
-| --- | --- |
-| Dependency install | Passed |
-| Workspace type-check | Passed |
-| API test suite | Passed; test count not captured |
-| Local Docker MongoDB and Redis | Healthy |
-| API health/readiness | Passed |
-| Browser smoke checks | Passed as reported by the operator |
-| Signup/login and role restrictions | Passed |
-| Fan prediction submission | Passed |
-| Leaderboard read and totals | Passed |
-| Gemini safe-chat moderation and persistence | Passed |
-| Data after API restart | Passed |
-| Five-client WebSocket recovery | Passed; zero gaps, duplicates and errors |
+| Check                                       | Recorded status                          |
+| ------------------------------------------- | ---------------------------------------- |
+| Dependency install                          | Passed                                   |
+| Workspace type-check                        | Passed                                   |
+| API test suite                              | Passed; test count not captured          |
+| Local Docker MongoDB and Redis              | Healthy                                  |
+| API health/readiness                        | Passed                                   |
+| Browser smoke checks                        | Passed as reported by the operator       |
+| Signup/login and role restrictions          | Passed                                   |
+| Fan prediction submission                   | Passed                                   |
+| Leaderboard read and totals                 | Passed                                   |
+| Gemini safe-chat moderation and persistence | Passed                                   |
+| Data after API restart                      | Passed                                   |
+| Five-client WebSocket recovery              | Passed; zero gaps, duplicates and errors |
 
 See [Local Validation](LOCAL_VALIDATION.md) for the complete test evidence and known limitations.

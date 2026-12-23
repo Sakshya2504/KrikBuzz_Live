@@ -38,7 +38,6 @@ The repository execution environment was not available through the GitHub connec
 
 Segment 5 has since added Redis pub/sub, shared Redis rate limits, readiness integration, operator load-test tooling and updated operations documentation. These additions are committed, but the overall project still requires runtime verification. See [Segment 5 review](SEGMENT_5_REVIEW.md).
 
-
 ## Local verification addendum - 2026-12-22
 
 The operator confirmed that Gemini chat moderation worked after setting `GEMINI_MODEL=gemini-3.5-flash-lite` in the local API environment. A safe cricket message was approved, returned by the chat API and visible in persisted chat history. An earlier request using the prior model returned HTTP 429 on the Google AI Free tier; after changing to the model with available quota, the tested moderation request succeeded. Ask the Match and generated commentary were not separately measured in the captured integration run. See [Local Validation](LOCAL_VALIDATION.md).

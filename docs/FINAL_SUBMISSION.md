@@ -32,19 +32,19 @@ See [Local Validation](LOCAL_VALIDATION.md) and [Test Plan](TEST_PLAN.md) for th
 
 ## 4. Final repository handoff
 
-| Artifact | Purpose |
-| --- | --- |
-| `README.md` | Project overview, setup and architecture summary |
-| `KrikBuzz_Live_Local_Setup_Guide.pdf` | Printable local installation and test guide |
-| `Krikbuzz_Live_Implementation_Guide.pdf` | Implementation reference |
-| `docs/API_REFERENCE.md` | HTTP and WebSocket contracts |
-| `docs/ARCHITECTURE.md` | Runtime boundaries and data/event flows |
-| `docs/DATA_MODEL_AND_SCORING.md` | Persistence models and cricket/prediction scoring |
-| `docs/OPERATIONS.md` | Local startup, configuration, operations and deployment notes |
-| `docs/SECURITY_BASELINE.md` | Implemented security controls and remaining work |
-| `docs/TEST_PLAN.md` | Reproducible automated/manual validation steps |
-| `docs/LOCAL_VALIDATION.md` | Evidence from the local test run |
-| `docs/FINAL_SUBMISSION.md` | Final scope, status and submission checklist |
+| Artifact                                 | Purpose                                                       |
+| ---------------------------------------- | ------------------------------------------------------------- |
+| `README.md`                              | Project overview, setup and architecture summary              |
+| `KrikBuzz_Live_Local_Setup_Guide.pdf`    | Printable local installation and test guide                   |
+| `Krikbuzz_Live_Implementation_Guide.pdf` | Implementation reference                                      |
+| `docs/API_REFERENCE.md`                  | HTTP and WebSocket contracts                                  |
+| `docs/ARCHITECTURE.md`                   | Runtime boundaries and data/event flows                       |
+| `docs/DATA_MODEL_AND_SCORING.md`         | Persistence models and cricket/prediction scoring             |
+| `docs/OPERATIONS.md`                     | Local startup, configuration, operations and deployment notes |
+| `docs/SECURITY_BASELINE.md`              | Implemented security controls and remaining work              |
+| `docs/TEST_PLAN.md`                      | Reproducible automated/manual validation steps                |
+| `docs/LOCAL_VALIDATION.md`               | Evidence from the local test run                              |
+| `docs/FINAL_SUBMISSION.md`               | Final scope, status and submission checklist                  |
 
 ## 5. Remaining release checklist
 

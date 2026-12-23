@@ -30,13 +30,15 @@ app.use(
         return;
       }
 
-      callback(new AppError(403, "ORIGIN_NOT_ALLOWED", "This origin is not allowed."));
+      callback(
+        new AppError(403, "ORIGIN_NOT_ALLOWED", "This origin is not allowed."),
+      );
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
-    maxAge: 600
-  })
+    maxAge: 600,
+  }),
 );
 app.use(express.json({ limit: "32kb", strict: true }));
 app.use(pinoHttp({ logger, quietReqLogger: true }));
@@ -46,7 +48,7 @@ const apiRateLimiter = createDistributedRateLimit({
   windowMs: 60_000,
   limit: 240,
   code: "RATE_LIMITED",
-  message: "Too many requests. Please try again shortly."
+  message: "Too many requests. Please try again shortly.",
 });
 
 // Liveness and readiness remain reachable even when the shared Redis limiter is unavailable.

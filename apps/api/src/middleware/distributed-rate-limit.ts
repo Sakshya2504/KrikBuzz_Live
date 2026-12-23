@@ -16,7 +16,7 @@ function requestIdentity(request: Request): string {
 }
 
 export function createDistributedRateLimit(
-  options: DistributedRateLimitOptions
+  options: DistributedRateLimitOptions,
 ): RequestHandler {
   return async (request, response, next) => {
     const identity = options.identity?.(request) ?? requestIdentity(request);
@@ -26,17 +26,20 @@ export function createDistributedRateLimit(
         options.scope,
         identity,
         options.limit,
-        options.windowMs
+        options.windowMs,
       );
 
       response.setHeader("RateLimit-Limit", String(options.limit));
       response.setHeader("RateLimit-Remaining", String(result.remaining));
 
       if (!result.allowed) {
-        const retryAfterSeconds = Math.max(1, Math.ceil(result.retryAfterMs / 1_000));
+        const retryAfterSeconds = Math.max(
+          1,
+          Math.ceil(result.retryAfterMs / 1_000),
+        );
         response.setHeader("Retry-After", String(retryAfterSeconds));
         response.status(429).json({
-          error: { code: options.code, message: options.message }
+          error: { code: options.code, message: options.message },
         });
         return;
       }
@@ -49,8 +52,8 @@ export function createDistributedRateLimit(
           : new AppError(
               503,
               "RATE_LIMIT_STORE_UNAVAILABLE",
-              "The request protection service is temporarily unavailable."
-            )
+              "The request protection service is temporarily unavailable.",
+            ),
       );
     }
   };

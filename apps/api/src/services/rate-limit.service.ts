@@ -21,7 +21,7 @@ const fixedWindowScript = [
   "local count = redis.call('INCR', KEYS[1])",
   "if count == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end",
   "local ttl = redis.call('PTTL', KEYS[1])",
-  "return { count, ttl }"
+  "return { count, ttl }",
 ].join("\n");
 
 const slidingWindowScript = [
@@ -42,7 +42,7 @@ const slidingWindowScript = [
   "end",
   "redis.call('ZADD', key, now, member)",
   "redis.call('PEXPIRE', key, windowMs)",
-  "return { 1, count + 1, 0 }"
+  "return { 1, count + 1, 0 }",
 ].join("\n");
 
 function makeRedisKey(scope: string, identity: string): string {
@@ -58,7 +58,7 @@ function requireRedisOrLocalFallback(): boolean {
     throw new AppError(
       503,
       "RATE_LIMIT_STORE_UNAVAILABLE",
-      "The shared rate limit service is temporarily unavailable."
+      "The shared rate limit service is temporarily unavailable.",
     );
   }
 
@@ -85,10 +85,18 @@ export async function consumeFixedWindow(
   identity: string,
   limit: number,
   windowMs: number,
-  now = Date.now()
+  now = Date.now(),
 ): Promise<RateLimitResult> {
-  if (!scope || !identity || !Number.isInteger(limit) || limit < 1 || windowMs < 1) {
-    throw new Error("Rate limit scope, identity, limit and window must be valid.");
+  if (
+    !scope ||
+    !identity ||
+    !Number.isInteger(limit) ||
+    limit < 1 ||
+    windowMs < 1
+  ) {
+    throw new Error(
+      "Rate limit scope, identity, limit and window must be valid.",
+    );
   }
 
   if (requireRedisOrLocalFallback()) {
@@ -96,15 +104,15 @@ export async function consumeFixedWindow(
     const key = makeRedisKey("fixed:" + scope, identity);
     let raw: number[];
     try {
-      raw = await redis.eval(fixedWindowScript, {
+      raw = (await redis.eval(fixedWindowScript, {
         keys: [key],
-        arguments: [String(windowMs)]
-      }) as number[];
+        arguments: [String(windowMs)],
+      })) as number[];
     } catch {
       throw new AppError(
         503,
         "RATE_LIMIT_STORE_UNAVAILABLE",
-        "The shared rate limit service is temporarily unavailable."
+        "The shared rate limit service is temporarily unavailable.",
       );
     }
 
@@ -112,13 +120,17 @@ export async function consumeFixedWindow(
     const ttl = Math.max(1, Number(raw[1]));
 
     if (!Number.isFinite(count) || !Number.isFinite(ttl)) {
-      throw new AppError(503, "RATE_LIMIT_STORE_UNAVAILABLE", "The shared rate limit service returned an invalid result.");
+      throw new AppError(
+        503,
+        "RATE_LIMIT_STORE_UNAVAILABLE",
+        "The shared rate limit service returned an invalid result.",
+      );
     }
 
     return {
       allowed: count <= limit,
       remaining: Math.max(0, limit - count),
-      retryAfterMs: count > limit ? ttl : 0
+      retryAfterMs: count > limit ? ttl : 0,
     };
   }
 
@@ -135,7 +147,7 @@ export async function consumeFixedWindow(
   return {
     allowed: state.count <= limit,
     remaining: Math.max(0, limit - state.count),
-    retryAfterMs: state.count > limit ? Math.max(1, state.resetAt - now) : 0
+    retryAfterMs: state.count > limit ? Math.max(1, state.resetAt - now) : 0,
   };
 }
 
@@ -145,10 +157,18 @@ export async function consumeSlidingWindow(
   identity: string,
   limit: number,
   windowMs: number,
-  now = Date.now()
+  now = Date.now(),
 ): Promise<RateLimitResult> {
-  if (!scope || !identity || !Number.isInteger(limit) || limit < 1 || windowMs < 1) {
-    throw new Error("Rate limit scope, identity, limit and window must be valid.");
+  if (
+    !scope ||
+    !identity ||
+    !Number.isInteger(limit) ||
+    limit < 1 ||
+    windowMs < 1
+  ) {
+    throw new Error(
+      "Rate limit scope, identity, limit and window must be valid.",
+    );
   }
 
   if (requireRedisOrLocalFallback()) {
@@ -156,15 +176,15 @@ export async function consumeSlidingWindow(
     const key = makeRedisKey("sliding:" + scope, identity);
     let raw: number[];
     try {
-      raw = await redis.eval(slidingWindowScript, {
+      raw = (await redis.eval(slidingWindowScript, {
         keys: [key],
-        arguments: [String(windowMs), String(limit), randomUUID()]
-      }) as number[];
+        arguments: [String(windowMs), String(limit), randomUUID()],
+      })) as number[];
     } catch {
       throw new AppError(
         503,
         "RATE_LIMIT_STORE_UNAVAILABLE",
-        "The shared rate limit service is temporarily unavailable."
+        "The shared rate limit service is temporarily unavailable.",
       );
     }
 
@@ -173,19 +193,24 @@ export async function consumeSlidingWindow(
     const retryAfterMs = Math.max(0, Number(raw[2]));
 
     if (!Number.isFinite(count) || !Number.isFinite(retryAfterMs)) {
-      throw new AppError(503, "RATE_LIMIT_STORE_UNAVAILABLE", "The shared rate limit service returned an invalid result.");
+      throw new AppError(
+        503,
+        "RATE_LIMIT_STORE_UNAVAILABLE",
+        "The shared rate limit service returned an invalid result.",
+      );
     }
 
     return {
       allowed,
       remaining: Math.max(0, limit - count),
-      retryAfterMs
+      retryAfterMs,
     };
   }
 
   const key = scope + ":" + identity;
-  const recent = (slidingWindows.get(key) ?? [])
-    .filter((timestamp) => now - timestamp < windowMs);
+  const recent = (slidingWindows.get(key) ?? []).filter(
+    (timestamp) => now - timestamp < windowMs,
+  );
 
   if (recent.length >= limit) {
     const retryAfterMs = Math.max(1, (recent[0] ?? now) + windowMs - now);
@@ -202,13 +227,15 @@ export async function consumeSlidingWindow(
   return {
     allowed: true,
     remaining: Math.max(0, limit - recent.length),
-    retryAfterMs: 0
+    retryAfterMs: 0,
   };
 }
 
 /** Readiness exposes an outage instead of silently disabling production throttles. */
 export function isRateLimitStoreReady(): boolean {
-  return !env.REDIS_URL ? !env.isProduction : Boolean(getRedisCommandClient()?.isReady);
+  return !env.REDIS_URL
+    ? !env.isProduction
+    : Boolean(getRedisCommandClient()?.isReady);
 }
 
 export function clearLocalRateLimitState(): void {

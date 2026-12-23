@@ -6,13 +6,13 @@ KrikBuzz Live is a mobile-first cricket match centre built with React, TypeScrip
 
 All five implementation segments are committed to the \`main\` branch. This separates implementation completion from the local runtime checks recorded in [Local Validation](docs/LOCAL_VALIDATION.md); it is not a production certification.
 
-| Segment | Scope | Status |
-| --- | --- | --- |
-| 1 | Monorepo, client shell, API foundation and security defaults | Implemented |
-| 2 | MongoDB persistence, authentication, roles, match reads and scoring engine | Implemented |
-| 3 | Demo simulator, WebSocket replay, predictions, leaderboard and moderated chat | Implemented |
-| 4 | Responsive match centre, fan interactions and Gemini match intelligence | Implemented |
-| 5 | Redis pub/sub, shared rate limits, load-test tooling and operational documentation | Implemented |
+| Segment    | Scope                                                                                                                                        | Status                                                                                      |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| 1          | Monorepo, client shell, API foundation and security defaults                                                                                 | Implemented                                                                                 |
+| 2          | MongoDB persistence, authentication, roles, match reads and scoring engine                                                                   | Implemented                                                                                 |
+| 3          | Demo simulator, WebSocket replay, predictions, leaderboard and moderated chat                                                                | Implemented                                                                                 |
+| 4          | Responsive match centre, fan interactions and Gemini match intelligence                                                                      | Implemented                                                                                 |
+| 5          | Redis pub/sub, shared rate limits, load-test tooling and operational documentation                                                           | Implemented                                                                                 |
 | Validation | Baseline local install, type-check, API tests, Docker services, API, auth, prediction, Gemini moderation, persistence and WebSocket recovery | Recorded locally on 2026-12-22; final merged changes still require a fresh verification run |
 
 ## Real-match feed and completed results
@@ -57,15 +57,15 @@ The Compose MongoDB and Redis ports are bound to loopback. The local services ar
 
 ## Useful commands
 
-| Command | Purpose |
-| --- | --- |
-| \`yarn dev\` | Build shared contracts and start the API and web app |
-| \`yarn build\` | Build contracts, API and web app |
-| \`yarn typecheck\` | Type-check all workspaces |
-| \`yarn test\` | Run the API, scoring, simulator, prediction, chat, rate-limit and Redis event tests |
-| \`yarn format\` | Format repository files with Prettier |
-| \`yarn format:check\` | Check formatting without modifying files |
-| \`yarn workspace @krikbuzz/api load:ws\` | Run the default 50-client WebSocket feed check |
+| Command                                  | Purpose                                                                             |
+| ---------------------------------------- | ----------------------------------------------------------------------------------- |
+| \`yarn dev\`                             | Build shared contracts and start the API and web app                                |
+| \`yarn build\`                           | Build contracts, API and web app                                                    |
+| \`yarn typecheck\`                       | Type-check all workspaces                                                           |
+| \`yarn test\`                            | Run the API, scoring, simulator, prediction, chat, rate-limit and Redis event tests |
+| \`yarn format\`                          | Format repository files with Prettier                                               |
+| \`yarn format:check\`                    | Check formatting without modifying files                                            |
+| \`yarn workspace @krikbuzz/api load:ws\` | Run the default 50-client WebSocket feed check                                      |
 
 The WebSocket check runs for 30 seconds by default. It reports connected clients, event counts, sequence gaps, duplicates, client errors and the age of received ball events. It is an operator-run diagnostic, not a CI gate. See [Operations](docs/OPERATIONS.md) before running it.
 
@@ -73,18 +73,18 @@ The WebSocket check runs for 30 seconds by default. It reports connected clients
 
 The root \`.env.example\` documents the supported variables:
 
-| Variable | Purpose |
-| --- | --- |
-| \`NODE_ENV\` | Runtime mode: development, test or production |
-| \`API_PORT\` | Express API port; defaults to 4000 |
-| \`CORS_ORIGINS\` | Comma-separated allowed browser origins |
-| \`TRUST_PROXY_HOPS\` | Number of trusted reverse-proxy hops |
-| \`MONGO_URI\` | MongoDB connection string; local default uses replica set \`rs0\` on host port \`27018\` |
-| \`REDIS_URL\` | Redis URL; local Compose default is \`redis://127.0.0.1:6380\` (container port \`6379\`) |
-| \`JWT_SECRET\` | Signing secret for short-lived access tokens |
-| \`ADMIN_EMAIL\`, \`ADMIN_PASSWORD\` | Optional paired credentials for server-provisioned admin |
-| \`GEMINI_API_KEY\`, \`GEMINI_MODEL\` | Server-side Gemini credentials and model name |
-| \`VITE_API_BASE_URL\` | Optional API base URL for the Vite client |
+| Variable                             | Purpose                                                                                  |
+| ------------------------------------ | ---------------------------------------------------------------------------------------- |
+| \`NODE_ENV\`                         | Runtime mode: development, test or production                                            |
+| \`API_PORT\`                         | Express API port; defaults to 4000                                                       |
+| \`CORS_ORIGINS\`                     | Comma-separated allowed browser origins                                                  |
+| \`TRUST_PROXY_HOPS\`                 | Number of trusted reverse-proxy hops                                                     |
+| \`MONGO_URI\`                        | MongoDB connection string; local default uses replica set \`rs0\` on host port \`27018\` |
+| \`REDIS_URL\`                        | Redis URL; local Compose default is \`redis://127.0.0.1:6380\` (container port \`6379\`) |
+| \`JWT_SECRET\`                       | Signing secret for short-lived access tokens                                             |
+| \`ADMIN_EMAIL\`, \`ADMIN_PASSWORD\`  | Optional paired credentials for server-provisioned admin                                 |
+| \`GEMINI_API_KEY\`, \`GEMINI_MODEL\` | Server-side Gemini credentials and model name                                            |
+| \`VITE_API_BASE_URL\`                | Optional API base URL for the Vite client                                                |
 
 Redis is optional for a single-process development run. Without it, the API uses process-local rate-limit state and does not provide cross-process pub/sub. Production configuration requires a TLS Redis URL beginning with \`rediss://\`.
 
@@ -94,22 +94,22 @@ In production, use authenticated, TLS-enabled MongoDB and Redis, private network
 
 The complete request and event contract is documented in [API Reference](docs/API_REFERENCE.md).
 
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| GET | \`/api/health\` | Liveness; returns exactly \`{"status":"ok"}\` |
-| GET | \`/api/ready\` | Readiness for MongoDB and configured Redis |
-| POST | \`/api/auth/signup\` | Create a fan account |
-| POST | \`/api/auth/login\` | Authenticate and receive a Bearer token |
-| GET | \`/api/auth/me\` | Return the authenticated user |
-| GET | \`/api/matches\` | List match summaries and score state |
-| GET | \`/api/matches/:id/balls?since=<seq>\` | Read stored deliveries after an exclusive sequence cursor |
-| GET | \`/api/matches/:id/chat\` | Read the latest fifty approved chat messages |
-| GET | \`/api/matches/:id/commentary\` | Read persisted commentary |
-| GET | \`/api/matches/:id/leaderboard\` | Read the prediction leaderboard |
-| POST | \`/api/matches/:id/predictions\` | Submit a fan prediction |
-| POST | \`/api/matches/:id/chat\` | Submit a fan chat message for Gemini moderation |
-| POST | \`/api/matches/:id/ask\` | Ask a grounded match question |
-| POST | \`/api/matches/:id/simulate\` | Admin-only manual demo delivery |
+| Method | Endpoint                               | Purpose                                                   |
+| ------ | -------------------------------------- | --------------------------------------------------------- |
+| GET    | \`/api/health\`                        | Liveness; returns exactly \`{"status":"ok"}\`             |
+| GET    | \`/api/ready\`                         | Readiness for MongoDB and configured Redis                |
+| POST   | \`/api/auth/signup\`                   | Create a fan account                                      |
+| POST   | \`/api/auth/login\`                    | Authenticate and receive a Bearer token                   |
+| GET    | \`/api/auth/me\`                       | Return the authenticated user                             |
+| GET    | \`/api/matches\`                       | List match summaries and score state                      |
+| GET    | \`/api/matches/:id/balls?since=<seq>\` | Read stored deliveries after an exclusive sequence cursor |
+| GET    | \`/api/matches/:id/chat\`              | Read the latest fifty approved chat messages              |
+| GET    | \`/api/matches/:id/commentary\`        | Read persisted commentary                                 |
+| GET    | \`/api/matches/:id/leaderboard\`       | Read the prediction leaderboard                           |
+| POST   | \`/api/matches/:id/predictions\`       | Submit a fan prediction                                   |
+| POST   | \`/api/matches/:id/chat\`              | Submit a fan chat message for Gemini moderation           |
+| POST   | \`/api/matches/:id/ask\`               | Ask a grounded match question                             |
+| POST   | \`/api/matches/:id/simulate\`          | Admin-only manual demo delivery                           |
 
 The WebSocket endpoint is \`/ws?matchId=<id>&since=<seq>\`. It replays committed ball events from MongoDB before switching to live events. Redis pub/sub forwards new ball, chat, commentary and leaderboard messages between API processes. See the API reference for event shapes and recovery behavior.
 
@@ -136,6 +136,7 @@ The client receives a synchronization signal after Redis reconnection and reconn
 ## Rate limits
 
 When Redis is configured, the API uses shared atomic counters for:
+
 - General API requests: 240 requests per minute per client identity.
 - Signup and login: 20 attempts per 15 minutes per client identity.
 - Ask the Match: 8 questions per minute per authenticated fan.

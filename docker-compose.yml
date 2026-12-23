@@ -3,7 +3,18 @@ services:
     image: redis:8.12.2-alpine
     container_name: krikbuzz-redis
     restart: unless-stopped
-    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
+    command:
+      [
+        "redis-server",
+        "--save",
+        "",
+        "--appendonly",
+        "no",
+        "--maxmemory",
+        "128mb",
+        "--maxmemory-policy",
+        "noeviction",
+      ]
     ports:
       - "127.0.0.1:6380:6379"
     healthcheck:
