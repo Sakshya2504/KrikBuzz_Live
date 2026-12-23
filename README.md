@@ -150,11 +150,34 @@ Gemini moderation is fail-closed: missing credentials, provider errors, timeouts
 
 Ask the Match receives a server-retrieved match snapshot and recent stored deliveries. The response is generated text, not an official scorecard. The model can still make mistakes, so do not rely on it as the authoritative source of match facts.
 
+## System architecture
+
+The browser is a presentation layer. The API is authoritative for identity, authorization, scoring, predictions, moderation and AI orchestration. MongoDB is the durable source of truth. Redis carries transient cross-process notifications and shared rate-limit state.
+
+```mermaid
+flowchart LR
+  B[React and Vite browser] -->|HTTP JSON| A[Express 5 API]
+  B <-->|Read-only WebSocket| A
+  A <--> M[(MongoDB replica set)]
+  A <--> R[(Redis pub/sub and rate limits)]
+  A -->|Server-side HTTPS| C[CricketData currentMatches]
+  A -->|Server-side HTTPS| G[Google Gemini]
+  S[Demo simulator] --> A
+```
+
+Committed balls and scoreboard changes are written transactionally to MongoDB before realtime delivery. Redis pub/sub forwards validated event envelopes between API processes, while MongoDB provides durable ball replay by sequence. The built-in simulator creates the demo match; CricketData contributes score snapshots only.
+
 ## Validation and production readiness
 
-Local validation was completed on 2026-12-22. Dependency installation, workspace type-check, the API test suite, cricket scoring, authentication and role checks, a fan prediction, leaderboard reads, Gemini chat moderation, persistence across an API restart, a five-client WebSocket recovery check and API health/readiness checks passed. See [Local Validation](docs/LOCAL_VALIDATION.md) for the recorded environment, metrics and limitations. A production build and release validation still need to be run before deployment.
+The operator reported a final local regression run on 2026-12-23: `yarn typecheck`, `yarn test` (43 passed, 0 failed), `yarn build`, `yarn format:check`, and `git diff --check` all passed. Docker startup, API liveness/readiness, match listing and the CricketData feed route also succeeded. The browser displayed the demo scoreboard and 25 provider-reported completed results; no active real live fixture was available during that session, so Live mode could not be exercised. See [Local Validation](docs/LOCAL_VALIDATION.md) for scope and evidence.
 
-No production cloud environment, application container image, CI/CD workflow, managed database, backup plan, monitoring dashboard or disaster-recovery exercise is included. Redis fan-out and the load-test harness are implemented in source, but multi-instance behavior and latency targets remain to be measured.
+The latest final-audit branch adds a stale-provider safeguard and further provider-text/empty-state polish. Those branch changes must be checked locally and merged before creating the final submission tag.
+
+No production cloud environment, application container image, CI/CD workflow, managed database, backup plan, monitoring dashboard or disaster-recovery exercise is included. The recorded five-client WebSocket run is not a 50-client capacity benchmark and does not establish multi-instance Redis behavior.
+
+## Submission packaging
+
+The repository's implementation guide includes a project-authored acceptance checklist. It is not an organizer-issued rubric. No separate official organizer guidelines or submission portal requirements were supplied in the repository. The current packaging gaps are a fresh post-final-UI screenshot/demo recording, a public demo URL (if required), a 50-client load report (if required), multi-process Redis evidence, and final checks on the final merged commit.
 
 ## Documentation
 
@@ -168,5 +191,8 @@ No production cloud environment, application container image, CI/CD workflow, ma
 - [Final Submission Handoff](docs/FINAL_SUBMISSION.md)
 - [Local Setup Guide (PDF)](KrikBuzz_Live_Local_Setup_Guide.pdf)
 - [Implementation Guide (PDF)](Krikbuzz_Live_Implementation_Guide.pdf)
+- [Submission Readiness Matrix](docs/SUBMISSION_READINESS.md)
+- [Local Setup Guide (LaTeX source)](KrikBuzz_Live_Local_Setup_Guide.tex)
+- [Implementation Guide (LaTeX source)](Krikbuzz_Live_Implementation_Guide.tex)
 - [Contributing](CONTRIBUTING.md)
 - [Segment Review Records](docs/)
